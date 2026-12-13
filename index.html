@@ -24,6 +24,7 @@
         <button class="nav-item" data-view="live">TV ao vivo</button>
         <button class="nav-item" data-view="movie">Filmes</button>
         <button class="nav-item" data-view="series">Séries</button>
+        <button class="nav-item" data-view="collections">Coleções</button>
         <button class="nav-item" data-view="radio">Rádios</button>
         <button class="nav-item" data-view="fav">Favoritos</button>
       </nav>
@@ -99,9 +100,11 @@
             <input id="player-volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" />
           </div>
           <span id="player-live" class="live-pill" hidden>Ao vivo</span>
+          <button id="player-quality" class="quality-btn" title="Qualidade" hidden>Auto</button>
           <button id="player-fullscreen" class="icon-btn" title="Tela cheia (F)" data-icon="fullscreen"></button>
         </div>
       </div>
+      <div id="quality-menu" class="quality-menu" hidden></div>
     </div>
   </div>
 

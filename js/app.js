@@ -15,6 +15,7 @@ import {
   parseHighlights,
 } from './cao.js';
 import { load, save } from './store.js';
+import { collectionFor, yearOf } from './collections.js';
 import { ICONS } from './icons.js';
 import { Player } from './player.js';
 
@@ -395,8 +396,121 @@ function ensureHighlights(playlist) {
     });
 }
 
-function letterStripsHTML(kind) {
-  const playlists = state.playlists.filter((playlist) => (
+// ---------- Coleções ----------
+
+function collectionGroups() {
+  const groups = new Map();
+  for (const item of allEntries()) {
+    if (item.type !== 'movie') continue;
+    const name = collectionFor(item.name);
+    if (!name) continue;
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(item);
+  }
+  return [...groups.entries()]
+    .filter(([, items]) => items.length >= 2)
+    .map(([name, items]) => {
+      const seen = new Set();
+      const unique = items.filter((item) => {
+        const key = normalize(item.name);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      return [name, unique.sort((a, b) => yearOf(a.name) - yearOf(b.name))];
+    });
+}
+
+function saimoPlaylist() {
+  return state.playlists.find((p) => p.kind === 'cao' && p.cao?.filmes && (state.activePlaylist === 'all' || p.id === state.activePlaylist));
+}
+
+/** Catálogo completo das coleções pelo busca.txt: nome -> { count, letters }. */
+function collectionCatalog() {
+  const playlist = saimoPlaylist();
+  if (!playlist) return undefined;
+  const index = runtime.searchIndex[playlist.id];
+  if (!index) { ensureSearchIndex(playlist); return null; }
+  const map = new Map();
+  const seen = new Set();
+  for (const hit of index) {
+    if (hit.kind !== 'f') continue;
+    const name = collectionFor(hit.title);
+    if (!name) continue;
+    const key = `${name}|${normalize(hit.title)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const entry = map.get(name) || { count: 0, letters: new Set() };
+    entry.count += 1;
+    entry.letters.add(hit.letter);
+    map.set(name, entry);
+  }
+  return map;
+}
+
+function collectionsViewHTML() {
+  const loaded = new Map(collectionGroups());
+  const catalog = collectionCatalog();
+  const head = '<div class="view-head"><h1>Coleções</h1>'
+    + (loaded.size ? `<span class="count">${loaded.size} carregadas</span>` : '')
+    + '</div>';
+
+  if (catalog === undefined) {
+    return head + emptyHTML(
+      'Nenhuma lista Cao adicionada',
+      'As coleções são montadas a partir do acervo de filmes da sua lista Cao.',
+      '<button class="btn primary" data-action="go-section" data-section="movie">Ir para Filmes</button>',
+    );
+  }
+  if (catalog === null) {
+    return head + emptyHTML('Carregando o acervo…', 'Buscando o índice de filmes para montar as coleções. Isso acontece uma vez por sessão.');
+  }
+
+  const names = new Set([...loaded.keys(), ...catalog.keys()]);
+  if (!names.size) {
+    return head + emptyHTML(
+      'Nenhuma coleção ainda',
+      'Abra a aba Filmes e clique em algumas letras (A–Z) para começar.',
+      '<button class="btn primary" data-action="go-section" data-section="movie">Ir para Filmes</button>',
+    );
+  }
+
+  const rows = [...names].map((name) => ({
+    name,
+    items: loaded.get(name) || [],
+    total: catalog.get(name)?.count || 0,
+  })).sort((a, b) => b.items.length - a.items.length || b.total - a.total || a.name.localeCompare(b.name, 'pt-BR'));
+
+  return head + rows.map(({ name, items, total }) => {
+    const listKey = `collection:${name}`;
+    state.lists[listKey] = items;
+    return `
+      <section class="row-block">
+        <div class="row-head">
+          <h2>${esc(name)} <span class="count">${items.length || total}</span></h2>
+          ${items.length ? '' : `<button class="btn ghost small" data-action="load-collection" data-name="${esc(name)}">Carregar</button>`}
+        </div>
+        ${items.length ? `<div class="row">${items.map((item, index) => cardHTML(item, { listKey, index })).join('')}</div>` : ''}
+      </section>`;
+  }).join('');
+}
+
+async function loadCollection(name) {
+  const playlist = saimoPlaylist();
+  if (!playlist) return;
+  const index = runtime.searchIndex[playlist.id];
+  if (!index) { ensureSearchIndex(playlist); return; }
+  const letters = new Set();
+  for (const hit of index) {
+    if (hit.kind === 'f' && collectionFor(hit.title) === name) letters.add(hit.letter);
+  }
+  if (!letters.size) { toast('Nenhum filme dessa coleção no acervo.', 'error'); return; }
+  toast(`Carregando ${name} (${letters.size} letra(s))…`);
+  for (const letter of [...letters]) await loadLetter(playlist.id, 'movie', letter);
+  render();
+}
+
+function letterStripsHTML(kind) {  const playlists = state.playlists.filter((playlist) => (
     playlist.kind === 'cao' && (state.activePlaylist === 'all' || state.activePlaylist === playlist.id)
   ));
   if (!playlists.length) return '';
@@ -660,6 +774,7 @@ function render() {
   if (state.query.trim()) dom.view.innerHTML = searchHTML();
   else if (state.section === 'home') dom.view.innerHTML = homeHTML();
   else if (state.section === 'fav') dom.view.innerHTML = favHTML();
+  else if (state.section === 'collections') dom.view.innerHTML = collectionsViewHTML();
   else dom.view.innerHTML = sectionHTML(state.section);
   renderPlaylists();
   renderNav();
@@ -710,6 +825,8 @@ const player = new Player(
     next: $('#player-next'),
     toggle: $('#player-toggle'),
     center: $('#player-center'),
+    quality: $('#player-quality'),
+    qualityMenu: $('#quality-menu'),
     mute: $('#player-mute'),
     volume: $('#player-volume'),
     seek: $('#player-seek'),
@@ -939,6 +1056,14 @@ dom.view.addEventListener('click', (event) => {
     loadLetter(target.dataset.pid, target.dataset.kind, target.dataset.letter);
   } else if (action === 'clear-letters') {
     clearLetters(target.dataset.pid, target.dataset.kind);
+  } else if (action === 'load-collection') {
+    loadCollection(target.dataset.name);
+  } else if (action === 'go-section') {
+    state.section = target.dataset.section;
+    state.query = '';
+    dom.search.value = '';
+    state.limit = 120;
+    render();
   } else if (action === 'famous') {
     const item = runtime.famous[target.dataset.key];
     if (item) openCaoHit(item);

@@ -456,8 +456,11 @@ body.player-open .side-qr-msg { display: none; }
 }
 
 .row-block { margin-bottom: 30px; }
-.row-head { margin: 0 0 12px; }
+.row-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .row-head h2 { font-size: 17px; margin: 0; letter-spacing: 0.2px; }
+.row-head .count { color: var(--muted); font-size: 12px; font-weight: 600; }
+.row-head .btn { margin-left: auto; }
+.btn.small { padding: 6px 12px; font-size: 12px; border-radius: 9px; }
 .row {
   display: flex;
   gap: 14px;
@@ -493,8 +496,8 @@ body.player-open .side-qr-msg { display: none; }
 }
 .card-btn:hover .card-art,
 .card-btn:focus-visible .card-art {
-  border-color: rgba(229, 38, 59, 0.55);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  border-color: rgba(229, 38, 59, 0.7);
+  box-shadow: 0 0 0 1px rgba(229, 38, 59, 0.4), 0 10px 28px rgba(229, 38, 59, 0.35), 0 0 46px rgba(229, 38, 59, 0.28);
 }
 .card-art img {
   position: absolute;
@@ -756,6 +759,50 @@ input[type="range"] {
   -webkit-backdrop-filter: blur(8px);
 }
 #player-fullscreen { margin-left: auto; }
+
+.quality-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.quality-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
+.quality-menu {
+  position: absolute;
+  right: 18px;
+  bottom: 96px;
+  min-width: 120px;
+  padding: 6px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.12));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 5;
+}
+.quality-menu button {
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 12.5px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 9px;
+}
+.quality-menu button:hover { background: rgba(255, 255, 255, 0.12); }
+.quality-menu button.active { background: rgba(229, 38, 59, 0.35); }
 
 /* ---------- Modal ---------- */
 

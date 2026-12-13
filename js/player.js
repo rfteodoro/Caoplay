@@ -46,6 +46,20 @@ export class Player {
     this.dom.fav.addEventListener('click', () => {
       if (this.item) this.options.onToggleFavorite?.(this.item);
     });
+    this.dom.quality.addEventListener('click', () => {
+      this.dom.qualityMenu.hidden = !this.dom.qualityMenu.hidden;
+    });
+    this.dom.qualityMenu.addEventListener('click', (event) => {
+      const option = event.target.closest('[data-level]');
+      if (!option) return;
+      const level = Number(option.dataset.level);
+      if (this.hls) this.hls.currentLevel = level;
+      this.dom.qualityMenu.querySelectorAll('[data-level]').forEach((button) => {
+        button.classList.toggle('active', Number(button.dataset.level) === level);
+      });
+      this.dom.quality.textContent = level === -1 ? 'Auto' : option.textContent;
+      this.dom.qualityMenu.hidden = true;
+    });
 
     video.addEventListener('click', () => this.togglePlay());
     video.addEventListener('play', () => this.onPlayState(true));
@@ -111,6 +125,10 @@ export class Player {
     this.setStatus('Carregando…', 'loading');
     this.dom.toggle.innerHTML = ICONS.play;
     this.dom.center.innerHTML = ICONS.play;
+    this.dom.quality.hidden = true;
+    this.dom.quality.textContent = 'Auto';
+    this.dom.qualityMenu.hidden = true;
+    this.dom.qualityMenu.innerHTML = '';
 
     const isHlsUrl = /\.m3u8(\?|#|$)/i.test(url);
     if (isHlsUrl && window.Hls && window.Hls.isSupported()) {
@@ -137,6 +155,7 @@ export class Player {
       });
       hls.loadSource(url);
       hls.attachMedia(video);
+      hls.on(window.Hls.Events.MANIFEST_PARSED, () => this.buildQualityMenu(hls));
     } else {
       video.src = url;
     }
@@ -149,9 +168,17 @@ export class Player {
     return this.item?.type === 'live' || this.item?.type === 'radio' || !Number.isFinite(video.duration);
   }
 
+  /** Monta o menu de qualidade a partir dos níveis do HLS. */
+  buildQualityMenu(hls) {
+    const levels = hls.levels || [];
+    if (levels.length < 2) return;
+    this.dom.qualityMenu.innerHTML = `<button data-level="-1" class="active">Auto</button>`
+      + levels.map((level, index) => `<button data-level="${index}">${level.height ? `${level.height}p` : `${Math.round(level.bitrate / 1000)}k`}</button>`).join('');
+    this.dom.quality.hidden = false;
+  }
+
   /** Tenta a próxima fonte do mesmo item (listas trazem fontes de reserva). */
-  tryNextSource() {
-    const sources = this.item?.sources || [];
+  tryNextSource() {    const sources = this.item?.sources || [];
     if (this.sourceIndex + 1 >= sources.length) return false;
     this.sourceIndex += 1;
     this.netRetries = 0;

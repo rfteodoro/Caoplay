@@ -11,6 +11,7 @@ const SHELL = [
   './js/store.js',
   './js/icons.js',
   './js/cao.js',
+  './js/collections.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
