@@ -7,26 +7,16 @@
   <meta name="description" content="CaoPlay — player de listas M3U para TV ao vivo, filmes, séries e rádios no navegador." />
   <title>CaoPlay</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="icons/icon-192.png" type="image/png" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
   <div class="app">
     <aside class="sidebar" id="sidebar">
+      <div class="snow" id="snow" aria-hidden="true"></div>
       <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
-          <defs>
-            <linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#e5263b" />
-              <stop offset="1" stop-color="#7d818a" />
-            </linearGradient>
-          </defs>
-          <circle cx="24" cy="24" r="21" fill="none" stroke="url(#brand-grad)" stroke-width="3" />
-          <path d="M10 25c4.5-6 8.5-6 13 0s8.5 6 13 0" fill="none" stroke="url(#brand-grad)" stroke-width="3" stroke-linecap="round" />
-          <path d="M10 33c4.5-6 8.5-6 13 0s8.5 6 13 0" fill="none" stroke="url(#brand-grad)" stroke-width="3" stroke-linecap="round" opacity=".55" />
-          <circle cx="24" cy="15" r="2.6" fill="#9aa0aa" />
-        </svg>
-        <span class="brand-name">Cao<em>Play</em></span>
+        <span class="brand-badge"><span class="brand-logo" aria-hidden="true"></span></span>
+        <span class="brand-name"><span class="hat-c">C<svg class="santa-hat" viewBox="0 0 40 28" aria-hidden="true"><path d="M6 21 C7 12 15 5 27 4 C31 3.5 34 6 33 9 C31 16 22 21 13 21 Z" fill="#e5263b"/><circle cx="33" cy="6" r="4.5" fill="#fff"/><rect x="2" y="18" width="30" height="8" rx="4" fill="#fff"/></svg></span>ao<em>Play</em></span>
       </div>
 
       <nav class="nav" id="nav">
