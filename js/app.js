@@ -134,7 +134,7 @@ function cardHTML(item, options = {}) {
   return `
     <article class="card" data-list="${esc(options.listKey || '')}" data-index="${options.index ?? 0}">
       <button class="card-btn" data-action="play" title="${esc(item.name)}">
-        <div class="card-art">
+        <div class="card-art ${item.type === 'movie' || item.type === 'series' ? 'poster' : ''}">
           <span class="card-initials">${esc(initials)}</span>
           ${item.logo ? `<img src="${esc(item.logo)}" alt="" loading="lazy" onerror="this.remove()" />` : ''}
           ${isLive ? '<span class="card-live">AO VIVO</span>' : ''}
@@ -340,7 +340,7 @@ function famousCardHTML(item) {
   return `
     <article class="card">
       <button class="card-btn" data-action="famous" data-key="${esc(famousKey(item))}" title="${esc(item.title)}">
-        <div class="card-art">
+        <div class="card-art poster">
           <span class="card-initials">${esc(initials)}</span>
           ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy" onerror="this.remove()" />` : ''}
         </div>
@@ -514,7 +514,7 @@ function hitCardHTML(hit, index) {
   return `
     <article class="card" data-index="${index}">
       <button class="card-btn" data-action="hit" title="${esc(hit.title)}">
-        <div class="card-art">
+        <div class="card-art poster">
           <span class="card-initials">${esc(initials)}</span>
           ${hit.cover ? `<img src="${esc(hit.cover)}" alt="" loading="lazy" onerror="this.remove()" />` : ''}
           <span class="hit-badge">${hit.kind === 'f' ? 'FILME' : 'SÉRIE'}</span>

@@ -465,7 +465,7 @@ body.player-open .side-qr-msg { display: none; }
   padding: 6px 6px 16px;
   margin: -6px -6px 0;
 }
-.row .card { flex: 0 0 220px; }
+.row .card { flex: 0 0 190px; }
 
 .card { position: relative; min-width: 0; }
 
@@ -481,7 +481,7 @@ body.player-open .side-qr-msg { display: none; }
 
 .card-art {
   position: relative;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 2 / 3;
   border-radius: 12px;
   overflow: hidden;
   background: radial-gradient(120% 120% at 20% 0%, #232336 0%, #15151f 60%, #101018 100%);
@@ -502,7 +502,11 @@ body.player-open .side-qr-msg { display: none; }
   width: 100%;
   height: 100%;
   object-fit: contain;
-  padding: 8%;
+  padding: 14%;
+}
+.card-art.poster img {
+  object-fit: cover;
+  padding: 0;
 }
 .card-initials {
   font-size: 26px;
