@@ -1084,10 +1084,31 @@ document.addEventListener('keydown', (event) => {
 
 // ---------- Inicialização ----------
 
+// ---------- Neve da barra lateral ----------
+
+function createSnow() {
+  const snow = document.querySelector('#snow');
+  if (!snow) return;
+  for (let i = 0; i < 22; i++) {
+    const flake = document.createElement('span');
+    flake.className = 'snowflake';
+    const size = (1.5 + Math.random() * 2.5).toFixed(1);
+    flake.style.left = `${(Math.random() * 100).toFixed(1)}%`;
+    flake.style.width = `${size}px`;
+    flake.style.height = `${size}px`;
+    flake.style.setProperty('--drift', `${((Math.random() - 0.5) * 40).toFixed(1)}px`);
+    flake.style.setProperty('--op', (0.22 + Math.random() * 0.4).toFixed(2));
+    flake.style.animationDuration = `${(7 + Math.random() * 9).toFixed(1)}s`;
+    flake.style.animationDelay = `${(-Math.random() * 16).toFixed(1)}s`;
+    snow.appendChild(flake);
+  }
+}
+
 function init() {
   document.querySelectorAll('[data-icon]').forEach((element) => {
     element.innerHTML = ICONS[element.dataset.icon] || '';
   });
+  createSnow();
   render();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
