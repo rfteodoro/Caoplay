@@ -1,0 +1,31 @@
+#EXTM3U
+#EXTINF:-1 group-title="Rádios · Hunter FM" tvg-logo="https://hunter.fm/favicon.ico",Hunter FM · Sertanejo
+https://live.hunter.fm/sertanejo_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Pop
+https://live.hunter.fm/pop_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Rock
+https://live.hunter.fm/rock_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Pagode
+https://live.hunter.fm/pagode_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Moda Sertaneja
+https://live.hunter.fm/modasertaneja_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Gospel
+https://live.hunter.fm/gospel_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Hits Brasil
+https://live.hunter.fm/hitsbrasil_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · MPB
+https://live.hunter.fm/mpb_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Pop2K
+https://live.hunter.fm/pop2k_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · 80s
+https://live.hunter.fm/80s_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Master
+https://live.hunter.fm/master_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Pisadinha
+https://live.hunter.fm/pisadinha_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Tropical
+https://live.hunter.fm/tropical_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · Lo-Fi
+https://live.hunter.fm/lofi_stream?ag=mp3
+#EXTINF:-1 group-title="Rádios · Hunter FM",Hunter FM · K-pop
+https://live.hunter.fm/kpop_stream?ag=mp3
