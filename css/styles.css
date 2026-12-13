@@ -618,8 +618,8 @@ body.player-open .side-qr-msg { display: none; }
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 78px;
-  height: 78px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -634,7 +634,7 @@ body.player-open .side-qr-msg { display: none; }
   background: rgba(8, 8, 12, 0.72);
   transform: translate(-50%, -50%) scale(1.06);
 }
-.player-center svg { width: 34px; height: 34px; fill: currentColor; }
+.player-center svg { width: 24px; height: 24px; fill: currentColor; }
 
 .player-bottom {
   display: flex;

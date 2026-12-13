@@ -250,11 +250,33 @@ export class Player {
   }
 
   toggleFullscreen() {
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
-    } else {
-      this.dom.root.requestFullscreen?.().catch(() => {});
+    const root = this.dom.root;
+    const full = document.fullscreenElement || document.webkitFullscreenElement;
+    if (full) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      try { exit?.call(document); } catch {}
+      return;
     }
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (request) {
+      try {
+        const result = request.call(root);
+        if (result?.catch) result.catch(() => this.enterVideoFullscreen());
+      } catch {
+        this.enterVideoFullscreen();
+      }
+      return;
+    }
+    this.enterVideoFullscreen();
+  }
+
+  /** Sem Fullscreen API na página (iPhone): usa a tela cheia nativa do vídeo. */
+  enterVideoFullscreen() {
+    const video = this.dom.video;
+    if (typeof video.webkitEnterFullscreen === 'function') {
+      try { video.webkitEnterFullscreen(); return; } catch {}
+    }
+    this.setStatus('Tela cheia não é suportada neste navegador.', 'error');
   }
 
   setFavorite(on) {
