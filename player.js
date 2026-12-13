@@ -1,0 +1,394 @@
+// Player de vídeo/áudio: HLS via hls.js, MP4/MP3 nativos, progresso e atalhos de teclado.
+
+import { load, save } from './store.js';
+import { ICONS } from './icons.js';
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mm = h ? String(m).padStart(2, '0') : String(m);
+  return `${h ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
+}
+
+export class Player {
+  constructor(dom, options = {}) {
+    this.dom = dom;
+    this.options = options;
+    this.item = null;
+    this.hls = null;
+    this.hideTimer = 0;
+    this.savedAt = 0;
+    this.netRetries = 0;
+    this.mediaRetries = 0;
+    this.onKey = (event) => this.handleKey(event);
+    this.bind();
+  }
+
+  bind() {
+    const { video, root } = this.dom;
+
+    this.dom.close.addEventListener('click', () => this.close());
+    this.dom.toggle.addEventListener('click', () => this.togglePlay());
+    this.dom.center.addEventListener('click', () => this.togglePlay());
+    this.dom.prev.addEventListener('click', () => this.options.onPrev?.());
+    this.dom.next.addEventListener('click', () => this.options.onNext?.());
+    this.dom.mute.addEventListener('click', () => this.toggleMute());
+    this.dom.volume.addEventListener('input', () => this.setVolume(Number(this.dom.volume.value)));
+    this.dom.seek.addEventListener('input', () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        video.currentTime = (Number(this.dom.seek.value) / 1000) * video.duration;
+      }
+    });
+    this.dom.fullscreen.addEventListener('click', () => this.toggleFullscreen());
+    this.dom.fav.addEventListener('click', () => {
+      if (this.item) this.options.onToggleFavorite?.(this.item);
+    });
+    this.dom.quality.addEventListener('click', () => {
+      this.dom.qualityMenu.hidden = !this.dom.qualityMenu.hidden;
+    });
+    this.dom.qualityMenu.addEventListener('click', (event) => {
+      const option = event.target.closest('[data-level]');
+      if (!option) return;
+      const level = Number(option.dataset.level);
+      if (this.hls) this.hls.currentLevel = level;
+      this.dom.qualityMenu.querySelectorAll('[data-level]').forEach((button) => {
+        button.classList.toggle('active', Number(button.dataset.level) === level);
+      });
+      this.dom.quality.textContent = level === -1 ? 'Auto' : option.textContent;
+      this.dom.qualityMenu.hidden = true;
+    });
+
+    video.addEventListener('click', () => this.togglePlay());
+    video.addEventListener('play', () => this.onPlayState(true));
+    video.addEventListener('pause', () => this.onPlayState(false));
+    video.addEventListener('waiting', () => this.setStatus('Carregando…', 'loading'));
+    video.addEventListener('playing', () => this.setStatus(''));
+    video.addEventListener('canplay', () => this.setStatus(''));
+    video.addEventListener('error', () => {
+      if (this.retryInsecure()) return;
+      if (this.tryNextSource()) return;
+      this.setStatus('Não foi possível reproduzir este stream.', 'error');
+    });
+    video.addEventListener('loadedmetadata', () => this.onMetadata());
+    video.addEventListener('timeupdate', () => this.onTimeUpdate());
+    video.addEventListener('ended', () => this.onEnded());
+
+    root.addEventListener('mousemove', () => this.showControls());
+    root.addEventListener('touchstart', () => this.showControls(), { passive: true });
+    document.addEventListener('keydown', this.onKey);
+
+    const volume = Math.min(1, Math.max(0, Number(load('volume', 1)) || 0));
+    video.volume = volume;
+    this.dom.volume.value = String(volume);
+    this.updateVolumeIcon();
+  }
+
+  open(item) {
+    this.item = item;
+    this.sourceIndex = 0;
+    this.netRetries = 0;
+    this.mediaRetries = 0;
+    this.dom.root.hidden = false;
+    document.body.classList.add('player-open');
+
+    this.dom.name.textContent = item.name || 'Sem nome';
+    this.dom.group.textContent = item.group || item.playlist || '';
+
+    if (item.logo) {
+      this.dom.logo.src = item.logo;
+      this.dom.logo.hidden = false;
+      this.dom.logo.onerror = () => { this.dom.logo.hidden = true; };
+    } else {
+      this.dom.logo.hidden = true;
+      this.dom.logo.removeAttribute('src');
+    }
+
+    this.setFavorite(Boolean(this.options.isFavorite?.(item)));
+    this.dom.timeline.hidden = true;
+    this.dom.live.hidden = true;
+    this.dom.seek.value = '0';
+    this.dom.cur.textContent = '0:00';
+    this.dom.dur.textContent = '0:00';
+
+    this.loadSource(item.url);
+    this.showControls();
+  }
+
+  loadSource(url, { noUpgrade = false } = {}) {
+    const video = this.dom.video;
+    if (this.hls) { this.hls.destroy(); this.hls = null; }
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    this.setStatus('Carregando…', 'loading');
+    this.dom.toggle.innerHTML = ICONS.play;
+    this.dom.center.innerHTML = ICONS.play;
+    this.dom.quality.hidden = true;
+    this.dom.quality.textContent = 'Auto';
+    this.dom.qualityMenu.hidden = true;
+    this.dom.qualityMenu.innerHTML = '';
+
+    // Em página HTTPS, tenta primeiro a versão segura da fonte e guarda a
+    // original (http) para o fallback: conteúdo misto costuma ser bloqueado.
+    const upgraded = !noUpgrade && location.protocol === 'https:' && /^http:\/\//i.test(url)
+      ? url.replace(/^http:/i, 'https:')
+      : null;
+    this.mixedFallback = upgraded;
+    const target = upgraded || url;
+
+    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(target);
+    if (isHlsUrl && window.Hls && window.Hls.isSupported()) {
+      const hls = new window.Hls({ enableWorker: true });
+      this.hls = hls;
+      hls.on(window.Hls.Events.ERROR, (_event, data) => {
+        if (!data.fatal) return;
+        if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && this.netRetries < 2) {
+          this.netRetries += 1;
+          this.setStatus('Falha de rede. Tentando de novo…', 'loading');
+          hls.startLoad();
+          return;
+        }
+        if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && this.mediaRetries < 2) {
+          this.mediaRetries += 1;
+          this.setStatus('Recuperando o áudio/vídeo…', 'loading');
+          hls.recoverMediaError();
+          return;
+        }
+        if (this.retryInsecure()) return;
+        if (this.tryNextSource()) return;
+        this.setStatus('Stream indisponível ou protegido.', 'error');
+        hls.destroy();
+        this.hls = null;
+      });
+      hls.loadSource(target);
+      hls.attachMedia(video);
+      hls.on(window.Hls.Events.MANIFEST_PARSED, () => this.buildQualityMenu(hls));
+    } else {
+      video.src = target;
+    }
+
+    video.play().catch(() => this.setStatus(''));
+  }
+
+  isLive() {
+    const video = this.dom.video;
+    return this.item?.type === 'live' || this.item?.type === 'radio' || !Number.isFinite(video.duration);
+  }
+
+  /** Monta o menu de qualidade a partir dos níveis do HLS. */
+  buildQualityMenu(hls) {
+    const levels = hls.levels || [];
+    if (levels.length < 2) return;
+    this.dom.qualityMenu.innerHTML = `<button data-level="-1" class="active">Auto</button>`
+      + levels.map((level, index) => `<button data-level="${index}">${level.height ? `${level.height}p` : `${Math.round(level.bitrate / 1000)}k`}</button>`).join('');
+    this.dom.quality.hidden = false;
+  }
+
+  /** Em página HTTPS: se a versão https falhou, tenta a fonte http original. */
+  retryInsecure() {
+    if (!this.mixedFallback) return false;
+    const url = this.mixedFallback;
+    this.mixedFallback = null;
+    this.loadSource(url, { noUpgrade: true });
+    return true;
+  }
+
+  /** Tenta a próxima fonte do mesmo item (listas trazem fontes de reserva). */
+  tryNextSource() {    const sources = this.item?.sources || [];
+    if (this.sourceIndex + 1 >= sources.length) return false;
+    this.sourceIndex += 1;
+    this.netRetries = 0;
+    this.mediaRetries = 0;
+    this.loadSource(sources[this.sourceIndex]);
+    return true;
+  }
+
+  onMetadata() {
+    const video = this.dom.video;
+    const live = this.isLive();
+    this.dom.timeline.hidden = live;
+    this.dom.live.hidden = !live;
+    if (!live && Number.isFinite(video.duration)) {
+      const record = load('progress', {})[this.item?.url];
+      if (record && record.pos > 5 && record.pos < video.duration - 10) {
+        video.currentTime = record.pos;
+      }
+      this.dom.dur.textContent = formatTime(video.duration);
+    }
+    this.setStatus('');
+  }
+
+  onTimeUpdate() {
+    const video = this.dom.video;
+    if (this.isLive() || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    this.dom.cur.textContent = formatTime(video.currentTime);
+    this.dom.dur.textContent = formatTime(video.duration);
+    this.dom.seek.value = String(Math.round((video.currentTime / video.duration) * 1000));
+    const now = Date.now();
+    if (now - this.savedAt > 4000) {
+      this.savedAt = now;
+      this.options.onProgress?.(this.item, video.currentTime, video.duration);
+    }
+  }
+
+  onEnded() {
+    const video = this.dom.video;
+    if (this.item && Number.isFinite(video.duration)) {
+      this.options.onProgress?.(this.item, video.duration, video.duration);
+    }
+    if (this.options.canNext?.()) this.options.onNext?.();
+  }
+
+  togglePlay() {
+    const video = this.dom.video;
+    if (!this.item) return;
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
+  }
+
+  onPlayState(playing) {
+    this.dom.toggle.innerHTML = playing ? ICONS.pause : ICONS.play;
+    this.dom.center.innerHTML = playing ? ICONS.pause : ICONS.play;
+    if (!playing) this.showControls();
+  }
+
+  showControls() {
+    const root = this.dom.root;
+    root.classList.remove('hide-ui');
+    clearTimeout(this.hideTimer);
+    this.hideTimer = setTimeout(() => {
+      if (!this.dom.video.paused && !root.hidden) root.classList.add('hide-ui');
+    }, 3200);
+  }
+
+  setVolume(value) {
+    const volume = Math.min(1, Math.max(0, value));
+    const video = this.dom.video;
+    video.volume = volume;
+    video.muted = volume === 0;
+    this.dom.volume.value = String(volume);
+    save('volume', volume);
+    this.updateVolumeIcon();
+  }
+
+  nudgeVolume(delta) {
+    this.dom.video.muted = false;
+    this.setVolume(this.dom.video.volume + delta);
+  }
+
+  toggleMute() {
+    const video = this.dom.video;
+    video.muted = !video.muted;
+    if (!video.muted && video.volume === 0) {
+      video.volume = 0.5;
+      this.dom.volume.value = '0.5';
+      save('volume', 0.5);
+    }
+    this.updateVolumeIcon();
+  }
+
+  updateVolumeIcon() {
+    const video = this.dom.video;
+    this.dom.mute.innerHTML = video.muted || video.volume === 0 ? ICONS.mute : ICONS.volume;
+  }
+
+  toggleFullscreen() {
+    const root = this.dom.root;
+    const full = document.fullscreenElement || document.webkitFullscreenElement;
+    if (full) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      try { exit?.call(document); } catch {}
+      return;
+    }
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (request) {
+      try {
+        const result = request.call(root);
+        if (result?.catch) result.catch(() => this.enterVideoFullscreen());
+      } catch {
+        this.enterVideoFullscreen();
+      }
+      return;
+    }
+    this.enterVideoFullscreen();
+  }
+
+  /** Sem Fullscreen API na página (iPhone): usa a tela cheia nativa do vídeo. */
+  enterVideoFullscreen() {
+    const video = this.dom.video;
+    if (typeof video.webkitEnterFullscreen === 'function') {
+      try { video.webkitEnterFullscreen(); return; } catch {}
+    }
+    this.setStatus('Tela cheia não é suportada neste navegador.', 'error');
+  }
+
+  setFavorite(on) {
+    this.dom.fav.classList.toggle('on', on);
+    this.dom.fav.title = on ? 'Remover dos favoritos' : 'Adicionar aos favoritos';
+  }
+
+  setStatus(text, kind = '') {
+    const element = this.dom.status;
+    if (!text) {
+      element.hidden = true;
+      element.textContent = '';
+      element.className = 'player-status';
+      return;
+    }
+    element.hidden = false;
+    element.textContent = text;
+    element.className = `player-status${kind ? ` ${kind}` : ''}`;
+  }
+
+  saveProgress() {
+    const video = this.dom.video;
+    if (this.item && Number.isFinite(video.duration) && video.duration > 0) {
+      this.options.onProgress?.(this.item, video.currentTime, video.duration);
+    }
+  }
+
+  close() {
+    const video = this.dom.video;
+    this.saveProgress();
+    video.pause();
+    if (this.hls) { this.hls.destroy(); this.hls = null; }
+    video.removeAttribute('src');
+    video.load();
+    this.dom.root.hidden = true;
+    this.dom.root.classList.remove('hide-ui');
+    document.body.classList.remove('player-open');
+    clearTimeout(this.hideTimer);
+    this.item = null;
+    this.options.onClose?.();
+  }
+
+  handleKey(event) {
+    if (this.dom.root.hidden) return;
+    const key = event.key;
+    if (key === ' ' || key === 'k' || key === 'K') {
+      event.preventDefault();
+      this.togglePlay();
+    } else if (key === 'ArrowRight') {
+      if (this.isLive()) this.options.onNext?.();
+      else this.dom.video.currentTime += 10;
+    } else if (key === 'ArrowLeft') {
+      if (this.isLive()) this.options.onPrev?.();
+      else this.dom.video.currentTime -= 10;
+    } else if (key === 'ArrowUp') {
+      event.preventDefault();
+      this.nudgeVolume(0.05);
+    } else if (key === 'ArrowDown') {
+      event.preventDefault();
+      this.nudgeVolume(-0.05);
+    } else if (key === 'm' || key === 'M') {
+      this.toggleMute();
+    } else if (key === 'f' || key === 'F') {
+      this.toggleFullscreen();
+    } else if (key === 'Escape' && !document.fullscreenElement) {
+      this.close();
+    }
+  }
+}
