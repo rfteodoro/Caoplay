@@ -68,7 +68,7 @@ export class Player {
     video.addEventListener('playing', () => this.setStatus(''));
     video.addEventListener('canplay', () => this.setStatus(''));
     video.addEventListener('error', () => {
-      if (this.retryInsecure()) return;
+      if (this.retryCandidate()) return;
       if (this.tryNextSource()) return;
       this.setStatus('Não foi possível reproduzir este stream.', 'error');
     });
@@ -117,7 +117,24 @@ export class Player {
     this.showControls();
   }
 
-  loadSource(url, { noUpgrade = false } = {}) {
+  /** Em HTTPS: tenta https, depois o proxy do Worker e por fim a fonte original. */
+  sourcePlan(url) {
+    if (location.protocol !== 'https:' || !/^http:\/\//i.test(url)) return [url];
+    return [
+      url.replace(/^http:/i, 'https:'),
+      `${location.origin}/proxy?url=${encodeURIComponent(url)}`,
+      url,
+    ];
+  }
+
+  loadSource(url) {
+    this.candidates = this.sourcePlan(url);
+    this.candidateIndex = 0;
+    this.playCandidate();
+  }
+
+  playCandidate() {
+    const url = this.candidates[this.candidateIndex];
     const video = this.dom.video;
     if (this.hls) { this.hls.destroy(); this.hls = null; }
     video.pause();
@@ -131,15 +148,7 @@ export class Player {
     this.dom.qualityMenu.hidden = true;
     this.dom.qualityMenu.innerHTML = '';
 
-    // Em página HTTPS, tenta primeiro a versão segura da fonte e guarda a
-    // original (http) para o fallback: conteúdo misto costuma ser bloqueado.
-    const upgraded = !noUpgrade && location.protocol === 'https:' && /^http:\/\//i.test(url)
-      ? url.replace(/^http:/i, 'https:')
-      : null;
-    this.mixedFallback = upgraded;
-    const target = upgraded || url;
-
-    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(target);
+    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(url);
     if (isHlsUrl && window.Hls && window.Hls.isSupported()) {
       const hls = new window.Hls({ enableWorker: true });
       this.hls = hls;
@@ -157,17 +166,17 @@ export class Player {
           hls.recoverMediaError();
           return;
         }
-        if (this.retryInsecure()) return;
+        if (this.retryCandidate()) return;
         if (this.tryNextSource()) return;
         this.setStatus('Stream indisponível ou protegido.', 'error');
         hls.destroy();
         this.hls = null;
       });
-      hls.loadSource(target);
+      hls.loadSource(url);
       hls.attachMedia(video);
       hls.on(window.Hls.Events.MANIFEST_PARSED, () => this.buildQualityMenu(hls));
     } else {
-      video.src = target;
+      video.src = url;
     }
 
     video.play().catch(() => this.setStatus(''));
@@ -187,12 +196,11 @@ export class Player {
     this.dom.quality.hidden = false;
   }
 
-  /** Em página HTTPS: se a versão https falhou, tenta a fonte http original. */
-  retryInsecure() {
-    if (!this.mixedFallback) return false;
-    const url = this.mixedFallback;
-    this.mixedFallback = null;
-    this.loadSource(url, { noUpgrade: true });
+  /** Avança para o próximo endereço candidato da mesma fonte. */
+  retryCandidate() {
+    if (this.candidateIndex + 1 >= this.candidates.length) return false;
+    this.candidateIndex += 1;
+    this.playCandidate();
     return true;
   }
 
