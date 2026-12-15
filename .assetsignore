@@ -2,6 +2,9 @@
 worker.js
 wrangler.jsonc
 README.md
+HANDOFF.md
 .git
 .gitignore
 listas/
+android/
+.github/

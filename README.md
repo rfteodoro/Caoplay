@@ -53,6 +53,10 @@ sw.js                 service worker (cache do shell)
 icons/icon.svg        ícone
 ```
 
+## APK (Android celular e TV)
+
+A pasta `android/` tem o projeto do APK: uma casca WebView que carrega o CaoPlay em tela cheia, com conteúdo misto liberado, upload de lista e navegação por controle remoto na TV. O APK é compilado pelo GitHub Actions (workflow `Build APK`) ou pelo Android Studio. Instruções completas em `android/COMO-GERAR-APK.md`.
+
 ## Notas técnicas
 
 - Streams `.m3u8` usam hls.js quando o navegador não tem HLS nativo (Chrome/Firefox/Edge); no Safari usa o suporte nativo.

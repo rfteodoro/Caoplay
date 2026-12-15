@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">CaoPlay</string>
+    <string name="caoplay_url">https://caoplay.rfteodoro.workers.dev/</string>
+    <string name="choose_file">Escolher arquivo</string>
+</resources>
