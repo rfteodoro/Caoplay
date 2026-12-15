@@ -584,6 +584,28 @@ body.player-open .side-qr-msg { display: none; }
 .card-fav:hover { background: rgba(10, 10, 14, 0.8); }
 .card-fav.on { color: var(--accent); }
 
+.card-del {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(10, 10, 14, 0.55);
+  backdrop-filter: blur(4px);
+  color: rgba(255, 255, 255, 0.6);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+.card-del svg { width: 15px; height: 15px; fill: currentColor; }
+.card:hover .card-del { opacity: 1; }
+.card-del:hover { background: rgba(10, 10, 14, 0.8); color: #ff8a97; }
+@media (hover: none) { .card-del { opacity: 1; } }
+
 .more { display: flex; justify-content: center; margin: 26px 0 0; }
 
 /* ---------- Estados vazios ---------- */

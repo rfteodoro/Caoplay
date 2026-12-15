@@ -68,6 +68,7 @@ export class Player {
     video.addEventListener('playing', () => this.setStatus(''));
     video.addEventListener('canplay', () => this.setStatus(''));
     video.addEventListener('error', () => {
+      if (this.retryCandidate()) return;
       if (this.tryNextSource()) return;
       this.setStatus('Não foi possível reproduzir este stream.', 'error');
     });
@@ -116,7 +117,24 @@ export class Player {
     this.showControls();
   }
 
+  /** Em HTTPS: tenta https, depois o proxy do Worker e por fim a fonte original. */
+  sourcePlan(url) {
+    if (location.protocol !== 'https:' || !/^http:\/\//i.test(url)) return [url];
+    return [
+      url.replace(/^http:/i, 'https:'),
+      `${location.origin}/proxy?url=${encodeURIComponent(url)}`,
+      url,
+    ];
+  }
+
   loadSource(url) {
+    this.candidates = this.sourcePlan(url);
+    this.candidateIndex = 0;
+    this.playCandidate();
+  }
+
+  playCandidate() {
+    const url = this.candidates[this.candidateIndex];
     const video = this.dom.video;
     if (this.hls) { this.hls.destroy(); this.hls = null; }
     video.pause();
@@ -148,6 +166,7 @@ export class Player {
           hls.recoverMediaError();
           return;
         }
+        if (this.retryCandidate()) return;
         if (this.tryNextSource()) return;
         this.setStatus('Stream indisponível ou protegido.', 'error');
         hls.destroy();
@@ -175,6 +194,14 @@ export class Player {
     this.dom.qualityMenu.innerHTML = `<button data-level="-1" class="active">Auto</button>`
       + levels.map((level, index) => `<button data-level="${index}">${level.height ? `${level.height}p` : `${Math.round(level.bitrate / 1000)}k`}</button>`).join('');
     this.dom.quality.hidden = false;
+  }
+
+  /** Avança para o próximo endereço candidato da mesma fonte. */
+  retryCandidate() {
+    if (this.candidateIndex + 1 >= this.candidates.length) return false;
+    this.candidateIndex += 1;
+    this.playCandidate();
+    return true;
   }
 
   /** Tenta a próxima fonte do mesmo item (listas trazem fontes de reserva). */

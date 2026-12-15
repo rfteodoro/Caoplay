@@ -147,6 +147,7 @@ function cardHTML(item, options = {}) {
         </div>
       </button>
       <button class="card-fav ${favorite ? 'on' : ''}" data-action="fav" title="Favorito" aria-label="Favoritar ${esc(item.name)}">${ICONS.heart}</button>
+      ${options.removable ? `<button class="card-del" data-action="remove-progress" title="Remover de Continue assistindo" aria-label="Remover ${esc(item.name)} de Continue assistindo">${ICONS.trash}</button>` : ''}
     </article>`;
 }
 
@@ -160,13 +161,13 @@ function gridHTML(items, listKey, emptyHtml) {
   return `<div class="grid">${shown.map((item, index) => cardHTML(item, { listKey, index })).join('')}</div>${more}`;
 }
 
-function rowHTML(title, items, listKey, progressFn) {
+function rowHTML(title, items, listKey, progressFn, options = {}) {
   if (!items.length) return '';
   state.lists[listKey] = items;
   return `
     <section class="row-block">
       <div class="row-head"><h2>${esc(title)}</h2></div>
-      <div class="row">${items.map((item, index) => cardHTML(item, { listKey, index, progress: progressFn ? progressFn(item) : null })).join('')}</div>
+      <div class="row">${items.map((item, index) => cardHTML(item, { listKey, index, progress: progressFn ? progressFn(item) : null, removable: options.removable })).join('')}</div>
     </section>`;
 }
 
@@ -204,7 +205,7 @@ function homeHTML() {
   return `
     <div class="view-head"><h1>Início</h1><span class="count">${state.playlists.length} lista(s) · ${total} itens</span></div>
     ${chipHTML()}
-    ${rowHTML('Continue assistindo', watching, 'watching', (item) => (item.pos / item.dur) * 100)}
+    ${rowHTML('Continue assistindo', watching, 'watching', (item) => (item.pos / item.dur) * 100, { removable: true })}
     ${rowHTML('Assistidos recentemente', recents, 'recents')}
     ${rowHTML('Favoritos', favorites, 'favorites')}
     ${idle ? emptyHTML('Tudo pronto', 'Escolha uma categoria na lateral ou busque por um nome para começar.') : ''}
@@ -1078,6 +1079,15 @@ dom.view.addEventListener('click', (event) => {
       toggleFavorite(item);
       target.classList.toggle('on', Boolean(state.favorites[item.url]));
       if (state.section === 'fav' && !state.query) render();
+    }
+  } else if (action === 'remove-progress') {
+    const card = target.closest('.card');
+    const list = state.lists[card.dataset.list];
+    const item = list?.[Number(card.dataset.index)];
+    if (item) {
+      delete state.progress[item.url];
+      save('progress', state.progress);
+      render();
     }
   } else if (action === 'more') {
     state.limit += 120;
