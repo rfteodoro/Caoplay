@@ -43,6 +43,7 @@ const state = {
   section: 'home',
   query: '',
   activePlaylist: 'all',
+  liveCategory: 'all',
   limit: 120,
   addMode: 'm3u',
   lists: {},
@@ -212,8 +213,58 @@ function homeHTML() {
   `;
 }
 
+/** Tópicos da TV ao vivo na mesma ordem da página /tv do acervo. */
+const LIVE_TOPICS = ['TV Aberta', 'Filmes', 'Esportes', 'Notícias', 'Infantil', 'Documentários', 'Entretenimento', '24 Horas', 'Música'];
+
+function liveTopic(item) {
+  const group = item.group || 'Outros';
+  const plain = normalize(group);
+  if (plain === 'variedades') return 'Entretenimento';
+  if (plain.startsWith('filmes')) return 'Filmes';
+  return group;
+}
+
+function categoriesHTML(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const name = liveTopic(item);
+    groups.set(name, (groups.get(name) || 0) + 1);
+  }
+  if (groups.size < 2) return '';
+  const favCount = items.filter((item) => state.favorites[item.url]).length;
+  const rank = (name) => {
+    const index = LIVE_TOPICS.indexOf(name);
+    return index === -1 ? LIVE_TOPICS.length : index;
+  };
+  const rows = [...groups.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
+  const chip = (value, label, count) => `<button class="cat-chip ${state.liveCategory === value ? 'active' : ''}" data-action="category" data-category="${esc(value)}">${esc(label)} <span class="count">${count}</span></button>`;
+  return `<div class="cat-strip">
+    ${chip('all', 'Todas', items.length)}
+    ${favCount ? chip('__fav', 'Favoritos', favCount) : ''}
+    ${rows.map(([name, count]) => chip(name, name, count)).join('')}
+  </div>`;
+}
+
 function sectionHTML(section) {
   let items = allEntries().filter((item) => item.type === section && matchesPlaylist(item));
+  if (section === 'live') {
+    const all = items;
+    const topics = new Set(all.map(liveTopic));
+    if (state.liveCategory === '__fav') {
+      if (!all.some((item) => state.favorites[item.url])) state.liveCategory = 'all';
+    } else if (state.liveCategory !== 'all' && !topics.has(state.liveCategory)) {
+      state.liveCategory = 'all';
+    }
+    if (state.liveCategory === '__fav') items = items.filter((item) => state.favorites[item.url]);
+    else if (state.liveCategory !== 'all') items = items.filter((item) => liveTopic(item) === state.liveCategory);
+    const empty = emptyHTML('Nada nesta categoria', 'Adicione uma lista ou carregue a demonstração.', `<button class="btn primary" data-action="open-add">Adicionar lista</button><button class="btn" data-action="demo">Carregar demonstração</button>`);
+    return `
+      <div class="view-head"><h1>${SECTION_TITLES[section]}</h1><span class="count">${items.length} itens</span></div>
+      ${chipHTML()}
+      ${categoriesHTML(all)}
+      ${gridHTML(items, 'main', empty)}
+    `;
+  }
   const empty = emptyHTML(
     'Nada nesta categoria',
     'Adicione uma lista ou carregue a demonstração.',
@@ -1098,6 +1149,10 @@ dom.view.addEventListener('click', (event) => {
       save('recents', state.recents);
       render();
     }
+  } else if (action === 'category') {
+    state.liveCategory = target.dataset.category;
+    state.limit = 120;
+    render();
   } else if (action === 'more') {
     state.limit += 120;
     render();
