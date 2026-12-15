@@ -7,6 +7,9 @@ on:
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -52,3 +55,14 @@ jobs:
         with:
           name: CaoPlay-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      # Release "apk-latest": link fixo para instalar direto na TV/celular:
+      # https://github.com/rfteodoro/Caoplay/releases/download/apk-latest/CaoPlay.apk
+      - name: Publicar APK na release apk-latest
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk CaoPlay.apk
+          gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "CaoPlay APK (última versão)" --notes "APK gerado automaticamente da última compilação da main."
+          gh release upload apk-latest CaoPlay.apk --clobber
