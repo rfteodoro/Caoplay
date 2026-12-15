@@ -104,18 +104,18 @@ img { display: block; }
 }
 
 .brand-badge {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  border-radius: 16px;
   background: transparent;
 }
 .brand-logo {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   flex: 0 0 auto;
   background: var(--grad);
   -webkit-mask: url('../icons/logo.png') center / contain no-repeat;
