@@ -788,18 +788,22 @@ input[type="range"] {
   .volume-wrap { display: none; }
 }
 
-.live-pill {
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  color: #fff;
-  background: rgba(229, 38, 59, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  padding: 4px 10px;
-  border-radius: 999px;
-  margin-left: 4px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+.live-dot {
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e5263b;
+  box-shadow: 0 0 0 0 rgba(229, 38, 59, 0.7);
+  animation: live-pulse 1.6s ease-out infinite;
+}
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(229, 38, 59, 0.7); }
+  70% { box-shadow: 0 0 0 8px rgba(229, 38, 59, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(229, 38, 59, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none; }
 }
 #player-fullscreen { margin-left: auto; }
 
