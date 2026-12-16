@@ -43,6 +43,12 @@ export class Player {
       }
     });
     this.dom.fullscreen.addEventListener('click', () => this.toggleFullscreen());
+    // Saiu da tela cheia (botão, Esc ou gesto do sistema): libera a rotação.
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) this.unlockOrientation();
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     this.dom.fav.addEventListener('click', () => {
       if (this.item) this.options.onToggleFavorite?.(this.item);
     });
@@ -309,19 +315,40 @@ export class Player {
     if (full) {
       const exit = document.exitFullscreen || document.webkitExitFullscreen;
       try { exit?.call(document); } catch {}
+      this.unlockOrientation();
       return;
     }
     const request = root.requestFullscreen || root.webkitRequestFullscreen;
     if (request) {
       try {
         const result = request.call(root);
-        if (result?.catch) result.catch(() => this.enterVideoFullscreen());
+        if (result?.then) {
+          result.then(() => this.lockLandscape()).catch(() => this.enterVideoFullscreen());
+        } else {
+          this.lockLandscape();
+        }
       } catch {
         this.enterVideoFullscreen();
       }
       return;
     }
     this.enterVideoFullscreen();
+  }
+
+  /**
+   * Força a tela na horizontal (celular em pé -> deitado).
+   * O navegador só permite com a página em tela cheia; onde não há suporte
+   * (iPhone/Safari) simplesmente ignora.
+   */
+  lockLandscape() {
+    const orientation = screen.orientation;
+    if (orientation && typeof orientation.lock === 'function') {
+      try { orientation.lock('landscape').catch(() => {}); } catch {}
+    }
+  }
+
+  unlockOrientation() {
+    try { screen.orientation?.unlock?.(); } catch {}
   }
 
   /** Sem Fullscreen API na página (iPhone): usa a tela cheia nativa do vídeo. */
