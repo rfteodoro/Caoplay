@@ -782,6 +782,12 @@ input[type="range"] {
 .volume-wrap { display: flex; align-items: center; gap: 8px; }
 .volume-wrap input { width: 92px; }
 
+/* Celular/tablet (toque): sem controle de volume na tela — use os botões físicos do aparelho.
+   Desktop e TV continuam com o controle. */
+@media (hover: none) and (pointer: coarse) {
+  .volume-wrap { display: none; }
+}
+
 .live-pill {
   font-size: 10.5px;
   font-weight: 800;
