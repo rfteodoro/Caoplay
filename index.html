@@ -33,7 +33,7 @@
       <div class="side-section">
         <div class="side-head">
           <span>Minhas listas</span>
-          <button class="icon-btn" id="btn-add" title="Adicionar lista" data-icon="plus"></button>
+          <button class="icon-btn" id="btn-add" title="Liberar Conteúdo" data-icon="plus"></button>
         </div>
         <div class="playlist-list" id="playlist-list"></div>
       </div>
@@ -58,7 +58,7 @@
           <input id="search" type="search" placeholder="Buscar canal, filme, série, rádio…" autocomplete="off" />
         </div>
         <div class="top-actions">
-          <button class="btn primary" id="btn-add-top"><span data-icon="plus"></span> Adicionar lista</button>
+          <button class="btn primary" id="btn-add-top"><span data-icon="plus"></span> Liberar Conteúdo</button>
         </div>
       </header>
       <section class="view" id="view"></section>
@@ -111,12 +111,12 @@
 
   <dialog id="add-modal">
     <form id="add-form">
-      <h2>Adicionar lista</h2>
+      <h2>Liberar Conteúdo</h2>
       <p class="modal-sub">Link M3U, arquivo do aparelho ou os endereços do formato Cao.</p>
 
       <div class="tabs" id="add-tabs">
-        <button type="button" class="tab active" data-mode="m3u">Link M3U</button>
-        <button type="button" class="tab" data-mode="cao">Formato Cao</button>
+        <button type="button" class="tab" data-mode="m3u">Link M3U</button>
+        <button type="button" class="tab active" data-mode="cao">Formato Cao</button>
       </div>
 
       <label class="field">
@@ -124,7 +124,7 @@
         <input id="pl-name" type="text" placeholder="Minha lista" autocomplete="off" />
       </label>
 
-      <div id="add-m3u">
+      <div id="add-m3u" hidden>
         <label class="field">
           <span>URL da lista</span>
           <input id="pl-url" type="url" placeholder="https://exemplo.com/lista.m3u" autocomplete="off" />
@@ -138,7 +138,7 @@
         </label>
       </div>
 
-      <div id="add-cao" hidden>
+      <div id="add-cao">
         <label class="field">
           <span>Endereço dos canais</span>
           <input id="pl-canais" type="url" value="https://canais-saimo.pages.dev/" autocomplete="off" />

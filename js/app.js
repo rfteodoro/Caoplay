@@ -45,7 +45,7 @@ const state = {
   activePlaylist: 'all',
   liveCategory: 'all',
   limit: 120,
-  addMode: 'm3u',
+  addMode: 'cao',
   lists: {},
   zapping: [],
   zappingIndex: 0,
@@ -192,7 +192,7 @@ function homeHTML() {
     return emptyHTML(
       'Nada por aqui ainda',
       'Adicione uma lista M3U (link ou arquivo) ou carregue a demonstração para conhecer o player.',
-      `<button class="btn primary" data-action="open-add">Adicionar lista</button>
+      `<button class="btn primary" data-action="open-add">Liberar Conteúdo</button>
        <button class="btn" data-action="demo">Carregar demonstração</button>`,
     );
   }
@@ -257,7 +257,7 @@ function sectionHTML(section) {
     }
     if (state.liveCategory === '__fav') items = items.filter((item) => state.favorites[item.url]);
     else if (state.liveCategory !== 'all') items = items.filter((item) => liveTopic(item) === state.liveCategory);
-    const empty = emptyHTML('Nada nesta categoria', 'Adicione uma lista ou carregue a demonstração.', `<button class="btn primary" data-action="open-add">Adicionar lista</button><button class="btn" data-action="demo">Carregar demonstração</button>`);
+    const empty = emptyHTML('Nada nesta categoria', 'Adicione uma lista ou carregue a demonstração.', `<button class="btn primary" data-action="open-add">Liberar Conteúdo</button><button class="btn" data-action="demo">Carregar demonstração</button>`);
     return `
       <div class="view-head"><h1>${SECTION_TITLES[section]}</h1><span class="count">${items.length} itens</span></div>
       ${chipHTML()}
@@ -268,7 +268,7 @@ function sectionHTML(section) {
   const empty = emptyHTML(
     'Nada nesta categoria',
     'Adicione uma lista ou carregue a demonstração.',
-    `<button class="btn primary" data-action="open-add">Adicionar lista</button>
+    `<button class="btn primary" data-action="open-add">Liberar Conteúdo</button>
      <button class="btn" data-action="demo">Carregar demonstração</button>`,
   );
   const kind = section === 'movie' ? 'f' : section === 'series' ? 's' : '';
@@ -1016,7 +1016,7 @@ function openAddModal() {
   dom.plName.value = '';
   dom.plUrl.value = '';
   dom.plFile.value = '';
-  setAddMode('m3u');
+  setAddMode('cao');
   dom.addModal.showModal();
 }
 
