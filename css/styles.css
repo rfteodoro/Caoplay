@@ -339,7 +339,7 @@ body.player-open .side-qr-msg { display: none; }
 .btn:active { transform: translateY(1px); }
 .btn.primary {
   border: 0;
-  background: var(--grad);
+  background: #e5263b;
   color: #fff;
   box-shadow: 0 8px 22px rgba(229, 38, 59, 0.35);
 }
