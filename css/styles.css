@@ -117,9 +117,7 @@ img { display: block; }
   width: 52px;
   height: 52px;
   flex: 0 0 auto;
-  background: var(--grad);
-  -webkit-mask: url('../icons/logo.png') center / contain no-repeat;
-  mask: url('../icons/logo.png') center / contain no-repeat;
+  background: url('../icons/logo-cp.svg') center / contain no-repeat;
 }
 
 .brand-name {

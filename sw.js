@@ -1,6 +1,6 @@
 // Service worker do CaoPlay: cache do shell do app, nunca dos streams de mídia.
 
-const VERSION = 'caoplay-v3';
+const VERSION = 'caoplay-v4';
 const SHELL = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   './icons/icon-512.png',
   './icons/icon-180.png',
   './icons/logo.png',
+  './icons/logo-cp.svg',
   './icons/qr.png',
 ];
 
