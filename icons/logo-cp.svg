@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <mask id="gap">
+      <rect width="512" height="512" fill="#fff"/>
+      <polygon points="281,512 339,512 384,0 326,0" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#gap)">
+    <!-- C -->
+    <path d="M 335 177 A 144 144 0 1 0 335 335" fill="none" stroke="#ffffff" stroke-width="52"/>
+    <!-- P -->
+    <path d="M 285 426 V 100 H 360 A 85 85 0 0 1 360 270 H 285" fill="none" stroke="#e5263b" stroke-width="52"/>
+  </g>
+</svg>
