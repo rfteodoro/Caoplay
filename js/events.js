@@ -27,7 +27,21 @@ export async function fetchEvents() {
   );
   const events = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
   events.sort((a, b) => a.date - b.date);
-  return events;
+  return filterUpcoming(events);
+}
+
+/**
+ * Mantém só o que ainda vai acontecer: eventos de hoje e das próximas 24h.
+ * Em andamento (state "in") fica sempre; partidas já encerradas saem.
+ * Uma folga de 10 min evita sumir com evento que começa exatamente agora.
+ */
+export function filterUpcoming(events, now = Date.now()) {
+  const limit = now + 24 * 60 * 60 * 1000;
+  const grace = now - 10 * 60 * 1000;
+  return events.filter((event) => {
+    const time = event.date.getTime();
+    return event.state === 'in' || (time >= grace && time <= limit);
+  });
 }
 
 function normalize(event, league) {

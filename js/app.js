@@ -313,7 +313,7 @@ function eventsHTML() {
     const list = state.events.filter((event) => state.eventsFilter === 'Todos' || event.sport === state.eventsFilter);
     body = list.length
       ? `<div class="events-list">${list.map(eventCardHTML).join('')}</div>`
-      : '<p class="muted">Nenhum evento hoje.</p>';
+      : '<p class="muted">Nenhum evento nas próximas 24 horas.</p>';
   }
   return `
     <div class="row-head">
