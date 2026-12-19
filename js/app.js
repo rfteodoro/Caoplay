@@ -875,6 +875,8 @@ const player = new Player(
     close: $('#player-close'),
     prev: $('#player-prev'),
     next: $('#player-next'),
+    back10: $('#player-back10'),
+    fwd10: $('#player-fwd10'),
     toggle: $('#player-toggle'),
     center: $('#player-center'),
     quality: $('#player-quality'),

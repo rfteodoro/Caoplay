@@ -7,6 +7,8 @@ export const ICONS = {
   pause: wrap('<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'),
   prev: wrap('<path d="M6 5h2v14H6zM9 12l10-7v14z"/>'),
   next: wrap('<path d="M16 5h2v14h-2zM6 5l10 7-10 7z"/>'),
+  back10: wrap('<path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/><text x="12" y="17" font-size="8" font-weight="700" text-anchor="middle" fill="currentColor" font-family="sans-serif">10</text>'),
+  fwd10: wrap('<g transform="scale(-1,1) translate(-24,0)"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></g><text x="12" y="17" font-size="8" font-weight="700" text-anchor="middle" fill="currentColor" font-family="sans-serif">10</text>'),
   volume: wrap('<path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/>'),
   mute: wrap('<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 6L6 16l2 2L18 8z"/><path d="M8 6L6 8l10 10 2-2z"/>'),
   fullscreen: wrap('<path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>'),

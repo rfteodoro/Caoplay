@@ -35,6 +35,8 @@ export class Player {
     this.dom.center.addEventListener('click', () => this.togglePlay());
     this.dom.prev.addEventListener('click', () => this.options.onPrev?.());
     this.dom.next.addEventListener('click', () => this.options.onNext?.());
+    this.dom.back10.addEventListener('click', () => this.seekBy(-10));
+    this.dom.fwd10.addEventListener('click', () => this.seekBy(10));
     this.dom.mute.addEventListener('click', () => this.toggleMute());
     this.dom.volume.addEventListener('input', () => this.setVolume(Number(this.dom.volume.value)));
     this.dom.seek.addEventListener('input', () => {
@@ -115,6 +117,8 @@ export class Player {
     this.setFavorite(Boolean(this.options.isFavorite?.(item)));
     this.dom.timeline.hidden = true;
     this.dom.live.hidden = true;
+    this.dom.back10.hidden = true;
+    this.dom.fwd10.hidden = true;
     this.dom.seek.value = '0';
     this.dom.cur.textContent = '0:00';
     this.dom.dur.textContent = '0:00';
@@ -225,6 +229,8 @@ export class Player {
     const live = this.isLive();
     this.dom.timeline.hidden = live;
     this.dom.live.hidden = !live;
+    this.dom.back10.hidden = live;
+    this.dom.fwd10.hidden = live;
     if (!live && Number.isFinite(video.duration)) {
       const record = load('progress', {})[this.item?.url];
       if (record && record.pos > 5 && record.pos < video.duration - 10) {
@@ -400,6 +406,13 @@ export class Player {
     this.options.onClose?.();
   }
 
+  /** Avança/volta N segundos no VOD (mesmo comportamento das setas ←/→). */
+  seekBy(seconds) {
+    const video = this.dom.video;
+    if (this.isLive() || !Number.isFinite(video.duration)) return;
+    video.currentTime = Math.min(Math.max(0, video.currentTime + seconds), video.duration);
+  }
+
   handleKey(event) {
     if (this.dom.root.hidden) return;
     const key = event.key;
@@ -408,10 +421,10 @@ export class Player {
       this.togglePlay();
     } else if (key === 'ArrowRight') {
       if (this.isLive()) this.options.onNext?.();
-      else this.dom.video.currentTime += 10;
+      else this.seekBy(10);
     } else if (key === 'ArrowLeft') {
       if (this.isLive()) this.options.onPrev?.();
-      else this.dom.video.currentTime -= 10;
+      else this.seekBy(-10);
     } else if (key === 'ArrowUp') {
       event.preventDefault();
       this.nudgeVolume(0.05);
