@@ -15,19 +15,32 @@ export const EVENT_LEAGUES = [
   { sport: 'F1', slug: 'racing/f1', label: 'Fórmula 1' },
 ];
 
-/** Busca os eventos de hoje de todas as ligas e devolve ordenado por horário. */
+/** Busca os eventos de hoje e de amanhã de todas as ligas e devolve ordenado por horário. */
 export async function fetchEvents() {
+  const dates = [localDate(0), localDate(1)];
   const results = await Promise.allSettled(
-    EVENT_LEAGUES.map(async (league) => {
-      const response = await fetch(`${ESPN}/${league.slug}/scoreboard`);
+    EVENT_LEAGUES.flatMap((league) => dates.map(async (date) => {
+      const response = await fetch(`${ESPN}/${league.slug}/scoreboard?dates=${date}`);
       if (!response.ok) return [];
       const data = await response.json();
       return (data.events || []).map((event) => normalize(event, league));
-    }),
+    })),
   );
-  const events = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
-  events.sort((a, b) => a.date - b.date);
+  // A mesma liga pode vir nos dois dias: junta pelo id do evento.
+  const unique = new Map();
+  for (const result of results) {
+    if (result.status !== 'fulfilled') continue;
+    for (const event of result.value) unique.set(event.id, event);
+  }
+  const events = [...unique.values()].sort((a, b) => a.date - b.date);
   return filterUpcoming(events);
+}
+
+/** Data local no formato YYYYMMDD que a ESPN espera (offset em dias). */
+function localDate(offsetDays = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
 }
 
 /**
