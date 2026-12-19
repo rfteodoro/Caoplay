@@ -18,6 +18,7 @@ import { load, save } from './store.js';
 import { collectionFor, yearOf } from './collections.js';
 import { ICONS } from './icons.js';
 import { Player } from './player.js';
+import { fetchEvents } from './events.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -46,6 +47,11 @@ const state = {
   liveCategory: 'all',
   limit: 120,
   addMode: 'cao',
+  events: [],
+  eventsLoaded: false,
+  eventsBusy: false,
+  eventsError: '',
+  eventsFilter: 'Todos',
   lists: {},
   zapping: [],
   zappingIndex: 0,
@@ -287,6 +293,87 @@ function favHTML() {
     <div class="view-head"><h1>Favoritos</h1><span class="count">${items.length} itens</span></div>
     ${gridHTML(items, 'fav', emptyHTML('Sem favoritos ainda', 'Toque no coração de qualquer canal, filme ou rádio para guardar aqui.'))}
   `;
+}
+
+// ---------- Eventos ----------
+
+function eventsHTML() {
+  const sports = ['Todos', ...new Set(state.events.map((event) => event.sport))];
+  const chips = sports.length > 1
+    ? `<div class="cat-strip">${sports.map((sport) => (
+      `<button class="cat-chip ${state.eventsFilter === sport ? 'active' : ''}" data-action="event-filter" data-filter="${esc(sport)}">${esc(sport)}</button>`
+    )).join('')}</div>`
+    : '';
+  let body;
+  if (state.eventsError) {
+    body = `<p class="muted">${esc(state.eventsError)}</p>`;
+  } else if (state.eventsBusy || !state.eventsLoaded) {
+    body = '<p class="muted">Carregando eventos…</p>';
+  } else {
+    const list = state.events.filter((event) => state.eventsFilter === 'Todos' || event.sport === state.eventsFilter);
+    body = list.length
+      ? `<div class="events-list">${list.map(eventCardHTML).join('')}</div>`
+      : '<p class="muted">Nenhum evento hoje.</p>';
+  }
+  return `
+    <div class="row-head">
+      <h2>Eventos de hoje</h2>
+      <button class="btn ghost" data-action="events-refresh">${ICONS.refresh} Atualizar</button>
+    </div>
+    ${chips}
+    ${body}
+  `;
+}
+
+function eventCardHTML(event) {
+  const time = event.date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const sameDay = event.date.toDateString() === new Date().toDateString();
+  const when = sameDay
+    ? time
+    : `${event.date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${time}`;
+  const badge = event.state === 'in'
+    ? '<span class="event-badge live">AO VIVO</span>'
+    : event.state === 'post'
+      ? '<span class="event-badge done">Encerrado</span>'
+      : '';
+  const score = (team) => (event.state === 'pre' ? '' : `<b class="event-score">${esc(team.score)}</b>`);
+  const teams = event.home.name && event.away.name
+    ? `<div class="event-teams">
+        <span class="event-team">${esc(event.home.name)}</span>${score(event.home)}
+        <span class="event-x">x</span>
+        ${score(event.away)}<span class="event-team">${esc(event.away.name)}</span>
+      </div>`
+    : `<div class="event-teams"><span class="event-team">${esc(event.name)}</span></div>`;
+  const detail = event.state !== 'pre' && event.detail
+    ? `<span class="event-detail">${esc(event.detail)}</span>`
+    : '';
+  return `
+    <article class="event-card">
+      <div class="event-top">
+        <span class="event-league">${esc(event.league)}</span>
+        <span class="event-time">${when}</span>
+        ${badge}
+      </div>
+      ${teams}
+      ${detail}
+    </article>
+  `;
+}
+
+async function loadEvents(force = false) {
+  if (state.eventsBusy || (state.eventsLoaded && !force)) return;
+  state.eventsBusy = true;
+  state.eventsError = '';
+  render();
+  try {
+    state.events = await fetchEvents();
+    state.eventsLoaded = true;
+    if (!state.events.some((event) => event.sport === state.eventsFilter)) state.eventsFilter = 'Todos';
+  } catch {
+    state.eventsError = 'Não foi possível carregar os eventos agora.';
+  }
+  state.eventsBusy = false;
+  render();
 }
 
 function searchHTML() {
@@ -827,6 +914,7 @@ function render() {
   else if (state.section === 'home') dom.view.innerHTML = homeHTML();
   else if (state.section === 'fav') dom.view.innerHTML = favHTML();
   else if (state.section === 'collections') dom.view.innerHTML = collectionsViewHTML();
+  else if (state.section === 'events') dom.view.innerHTML = eventsHTML();
   else dom.view.innerHTML = sectionHTML(state.section);
   renderPlaylists();
   renderNav();
@@ -1155,6 +1243,11 @@ dom.view.addEventListener('click', (event) => {
     state.liveCategory = target.dataset.category;
     state.limit = 120;
     render();
+  } else if (action === 'event-filter') {
+    state.eventsFilter = target.dataset.filter;
+    render();
+  } else if (action === 'events-refresh') {
+    loadEvents(true);
   } else if (action === 'more') {
     state.limit += 120;
     render();
@@ -1191,6 +1284,7 @@ dom.nav.addEventListener('click', (event) => {
   state.limit = 120;
   render();
   closeSidebar();
+  if (state.section === 'events') loadEvents();
 });
 
 let searchTimer = 0;
