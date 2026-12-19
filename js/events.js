@@ -52,6 +52,7 @@ function normalize(event, league) {
   const side = (homeAway) => competitors.find((entry) => entry.homeAway === homeAway) || {};
   const team = (entry) => ({
     name: entry.team?.displayName || entry.team?.name || '',
+    logo: entry.team?.logo || '',
     score: entry.score ?? '',
     winner: Boolean(entry.winner),
   });

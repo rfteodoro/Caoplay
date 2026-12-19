@@ -337,11 +337,14 @@ function eventCardHTML(event) {
       ? '<span class="event-badge done">Encerrado</span>'
       : '';
   const score = (team) => (event.state === 'pre' ? '' : `<b class="event-score">${esc(team.score)}</b>`);
+  const logo = (team) => (team.logo
+    ? `<img class="event-team-logo" src="${esc(team.logo)}" alt="" loading="lazy" onerror="this.remove()" />`
+    : '');
   const teams = event.home.name && event.away.name
     ? `<div class="event-teams">
-        <span class="event-team">${esc(event.home.name)}</span>${score(event.home)}
+        <span class="event-team">${logo(event.home)}${esc(event.home.name)}</span>${score(event.home)}
         <span class="event-x">x</span>
-        ${score(event.away)}<span class="event-team">${esc(event.away.name)}</span>
+        ${score(event.away)}<span class="event-team">${esc(event.away.name)}${logo(event.away)}</span>
       </div>`
     : `<div class="event-teams"><span class="event-team">${esc(event.name)}</span></div>`;
   const detail = event.state !== 'pre' && event.detail
