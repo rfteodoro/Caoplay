@@ -325,6 +325,20 @@ function eventsHTML() {
   `;
 }
 
+/** Termo de busca de uma emissora: "ESPN+" -> "espn", "DAZN (YES)" -> "dazn". */
+function broadcastToken(name) {
+  return normalize(name.replace(/\([^)]*\)/g, '').replace(/\+/g, '').trim() || name);
+}
+
+/** Emissoras do evento que existem nos canais da biblioteca do usuário. */
+function availableBroadcasts(event) {
+  const entries = allEntries();
+  return (event.broadcasts || []).filter((name) => {
+    const token = broadcastToken(name);
+    return entries.some((item) => item.search.includes(token));
+  });
+}
+
 function eventCardHTML(event) {
   const time = event.date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const sameDay = event.date.toDateString() === new Date().toDateString();
@@ -350,10 +364,11 @@ function eventCardHTML(event) {
   const detail = event.state !== 'pre' && event.detail
     ? `<span class="event-detail">${esc(event.detail)}</span>`
     : '';
-  const watch = event.broadcasts?.length
+  const broadcasts = availableBroadcasts(event);
+  const watch = broadcasts.length
     ? `<div class="event-watch">
         <span class="event-watch-label">Assistir em:</span>
-        ${event.broadcasts.map((name) => (
+        ${broadcasts.map((name) => (
           `<button class="event-watch-chip" data-action="watch-event" data-query="${esc(name)}">${esc(name)}</button>`
         )).join('')}
       </div>`
@@ -1261,9 +1276,7 @@ dom.view.addEventListener('click', (event) => {
   } else if (action === 'events-refresh') {
     loadEvents(true);
   } else if (action === 'watch-event') {
-    const name = target.dataset.query;
-    // "ESPN+" -> "ESPN", "DAZN (YES)" -> "DAZN": casa melhor com nomes de canais.
-    state.query = name.replace(/\([^)]*\)/g, '').replace(/\+/g, '').trim() || name;
+    state.query = broadcastToken(target.dataset.query);
     dom.search.value = state.query;
     state.limit = 120;
     render();
