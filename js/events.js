@@ -77,6 +77,7 @@ function normalize(event, league) {
     sport: league.sport,
     state: type.state || 'pre', // pre | in | post
     detail: type.shortDetail || type.detail || '',
+    broadcasts: [...new Set((competition.broadcasts || []).flatMap((entry) => entry.names || []))],
     home: team(side('home')),
     away: team(side('away')),
     link: event.links?.[0]?.href || '',

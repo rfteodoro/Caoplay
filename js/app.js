@@ -350,6 +350,14 @@ function eventCardHTML(event) {
   const detail = event.state !== 'pre' && event.detail
     ? `<span class="event-detail">${esc(event.detail)}</span>`
     : '';
+  const watch = event.broadcasts?.length
+    ? `<div class="event-watch">
+        <span class="event-watch-label">Assistir em:</span>
+        ${event.broadcasts.map((name) => (
+          `<button class="event-watch-chip" data-action="watch-event" data-query="${esc(name)}">${esc(name)}</button>`
+        )).join('')}
+      </div>`
+    : '';
   return `
     <article class="event-card">
       <div class="event-top">
@@ -359,6 +367,7 @@ function eventCardHTML(event) {
       </div>
       ${teams}
       ${detail}
+      ${watch}
     </article>
   `;
 }
@@ -1251,6 +1260,13 @@ dom.view.addEventListener('click', (event) => {
     render();
   } else if (action === 'events-refresh') {
     loadEvents(true);
+  } else if (action === 'watch-event') {
+    const name = target.dataset.query;
+    // "ESPN+" -> "ESPN", "DAZN (YES)" -> "DAZN": casa melhor com nomes de canais.
+    state.query = name.replace(/\([^)]*\)/g, '').replace(/\+/g, '').trim() || name;
+    dom.search.value = state.query;
+    state.limit = 120;
+    render();
   } else if (action === 'more') {
     state.limit += 120;
     render();
