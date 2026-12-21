@@ -1,5 +1,7 @@
 // Agenda de esportes do dia via ESPN (API pública, sem chave, com CORS).
 
+import { BROADCASTS } from './broadcasts.js';
+
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports';
 
 export const EVENT_LEAGUES = [
@@ -69,6 +71,8 @@ function normalize(event, league) {
     score: entry.score ?? '',
     winner: Boolean(entry.winner),
   });
+  const espnBroadcasts = [...new Set((competition.broadcasts || []).flatMap((entry) => entry.names || []))];
+  const mapped = BROADCASTS[league.label] || [];
   return {
     id: event.id,
     name: event.name || 'Evento',
@@ -77,7 +81,8 @@ function normalize(event, league) {
     sport: league.sport,
     state: type.state || 'pre', // pre | in | post
     detail: type.shortDetail || type.detail || '',
-    broadcasts: [...new Set((competition.broadcasts || []).flatMap((entry) => entry.names || []))],
+    // Mapa curado (emissoras do Brasil) manda; ESPN só quando não há mapa.
+    broadcasts: mapped.length ? mapped : espnBroadcasts,
     home: team(side('home')),
     away: team(side('away')),
     link: event.links?.[0]?.href || '',
