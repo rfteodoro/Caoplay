@@ -20,6 +20,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -55,6 +56,7 @@ public class MainActivity extends Activity {
   private SharedPreferences prefs;
   private boolean tv;
   private volatile boolean playerOpen;
+  private volatile boolean editing;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -102,6 +104,8 @@ public class MainActivity extends Activity {
     web.setWebViewClient(new Client());
     web.setWebChromeClient(new Chrome());
     web.setFocusable(true);
+    // Na TV, sem isto o teclado na tela (IME) não abre ao focar campos de texto.
+    web.setFocusableInTouchMode(true);
     web.requestFocus();
 
     String extra = getIntent().getStringExtra("url");
@@ -155,6 +159,13 @@ public class MainActivity extends Activity {
     return leanback || uiMode == Configuration.UI_MODE_TYPE_TELEVISION;
   }
 
+  /** Em TV, pede o teclado na tela quando OK é apertado com um campo de texto focado. */
+  private void showKeyboardIfEditing() {
+    if (!editing) return;
+    InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+    if (imm != null) imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
+  }
+
   // ------------------------------------------------------------------ teclas
 
   @Override
@@ -167,6 +178,12 @@ public class MainActivity extends Activity {
       if (!down) return true;
       if (customView != null) {
         hideCustomView();
+        return true;
+      }
+      // Primeiro voltar fecha o teclado na tela; depois fecha o player/sai do app.
+      InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+      if (imm != null && imm.isAcceptingText()) {
+        imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
         return true;
       }
       if (playerOpen) {
@@ -192,7 +209,10 @@ public class MainActivity extends Activity {
         case KeyEvent.KEYCODE_DPAD_LEFT: js = "window.__caoTvKey&&__caoTvKey('ArrowLeft')"; break;
         case KeyEvent.KEYCODE_DPAD_RIGHT: js = "window.__caoTvKey&&__caoTvKey('ArrowRight')"; break;
         case KeyEvent.KEYCODE_DPAD_CENTER:
-        case KeyEvent.KEYCODE_ENTER: js = "window.__caoTvKey&&__caoTvKey('Enter')"; break;
+        case KeyEvent.KEYCODE_ENTER:
+          js = "window.__caoTvKey&&__caoTvKey('Enter')";
+          showKeyboardIfEditing();
+          break;
         case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: js = "window.__caoMediaKey&&__caoMediaKey('toggle')"; break;
         case KeyEvent.KEYCODE_MEDIA_NEXT: js = "window.__caoMediaKey&&__caoMediaKey('next')"; break;
         case KeyEvent.KEYCODE_MEDIA_PREVIOUS: js = "window.__caoMediaKey&&__caoMediaKey('prev')"; break;
@@ -369,6 +389,11 @@ public class MainActivity extends Activity {
     public void setPlayerOpen(boolean open) {
       playerOpen = open;
     }
+
+    @JavascriptInterface
+    public void setEditing(boolean isEditing) {
+      editing = isEditing;
+    }
   }
 
   // ---------------------------------------------------------------- scripts
@@ -390,6 +415,12 @@ public class MainActivity extends Activity {
           return true;
         }
         if (!watch()) document.addEventListener('DOMContentLoaded', watch);
+        function reportEditing(target) {
+          var editable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+          if (window.CaoPlayNative) window.CaoPlayNative.setEditing(!!editable);
+        }
+        document.addEventListener('focusin', function (event) { reportEditing(event.target); });
+        document.addEventListener('focusout', function () { reportEditing(null); });
       })();
       """;
 
@@ -447,8 +478,11 @@ public class MainActivity extends Activity {
           }
           if (key === 'Enter') {
             var el = current();
-            if (el) el.click();
-            else { var l = candidates(); if (l.length) l[0].focus(); }
+            if (el) {
+              el.click();
+              // Campos de texto: refoca para o teclado na tela abrir na TV.
+              if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') el.focus();
+            } else { var l = candidates(); if (l.length) l[0].focus(); }
             return;
           }
           move(key);
