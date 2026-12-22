@@ -31,6 +31,21 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # Keystore fixo guardado como asset da release apk-latest: mantém a mesma
+      # assinatura entre builds, para o APK conseguir atualizar por cima.
+      - name: Keystore fixo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download apk-latest -p caoplay.jks -D . --clobber 2>/dev/null; then
+            echo "keystore restaurado da release apk-latest"
+          else
+            keytool -genkeypair -keystore caoplay.jks -alias caoplay -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass caoplay123 -keypass caoplay123 -dname "CN=CaoPlay, O=CaoPlay, C=BR"
+            gh release upload apk-latest caoplay.jks --clobber || true
+            echo "keystore novo gerado e publicado"
+          fi
+
       - name: Versões
         run: |
           gradle --version
