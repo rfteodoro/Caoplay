@@ -66,6 +66,14 @@ adb shell am start -n com.rfteodoro.caoplay/.MainActivity --es url "http://192.1
 Com o aparelho conectado por USB, abra `chrome://inspect` no Chrome do PC
 (é o mesmo DevTools de uma aba normal).
 
+## Atualização pelo próprio app
+
+A partir desta versão, ao abrir o APK ele consulta a release `apk-latest` e, se houver um APK mais novo, pergunta "Atualizar agora?" → baixa → abre o instalador do Android (só o toque final em **Instalar** é seu). O conteúdo do site continua atualizando sozinho, sem reinstalar nada.
+
+Para isso funcionar, todos os APKs precisam ter a **mesma assinatura**: o workflow gera (se não existir) um `caoplay.jks` e o guarda como asset da release `apk-latest`, restaurando-o em cada build. **Não apague esse asset da release**, senão o próximo build sai com assinatura diferente e o Android recusa a atualização por cima.
+
+> ⚠️ Instalações antigas (feitas antes dessa assinatura fixa) têm outra assinatura: a primeira atualização exige desinstalar uma vez (isso apaga os dados locais do app na TV). Depois disso as atualizações seguintes funcionam por cima.
+
 ## Assinar para distribuir (opcional)
 
 O APK de debug já instala e funciona para uso pessoal. Para publicar/distribuir:

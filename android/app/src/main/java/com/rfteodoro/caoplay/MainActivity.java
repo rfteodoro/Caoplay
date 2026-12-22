@@ -2,6 +2,7 @@ package com.rfteodoro.caoplay;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -32,6 +33,14 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
 /**
  * Casca Android do CaoPlay: um WebView em tela cheia carregando o app web.
  *
@@ -47,6 +56,7 @@ public class MainActivity extends Activity {
   private static final int REQUEST_FILE = 1001;
   private static final String PREFS = "caoplay";
   private static final String PREF_URL = "url";
+  private static final String APK_URL = "https://github.com/rfteodoro/Caoplay/releases/download/apk-latest/CaoPlay.apk";
 
   private WebView web;
   private FrameLayout root;
@@ -111,6 +121,7 @@ public class MainActivity extends Activity {
     String extra = getIntent().getStringExtra("url");
     if (extra != null && !extra.isEmpty()) prefs.edit().putString(PREF_URL, extra).apply();
     web.loadUrl(prefs.getString(PREF_URL, getString(R.string.caoplay_url)));
+    checkForUpdate();
   }
 
   @Override
@@ -164,6 +175,92 @@ public class MainActivity extends Activity {
     if (!editing) return;
     InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
     if (imm != null) imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
+  }
+
+  // ------------------------------------------------------------- atualização
+
+  /** Confere na release apk-latest se existe um APK mais novo que o instalado. */
+  private void checkForUpdate() {
+    new Thread(() -> {
+      try {
+        long remote = remoteApkTime();
+        if (remote <= 0) return;
+        long local = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+        if (remote > local + 10 * 60 * 1000L) runOnUiThread(this::promptUpdate);
+      } catch (Exception ignored) {
+        // sem internet ou sem versão publicada: segue o app normalmente
+      }
+    }).start();
+  }
+
+  /** Última modificação do APK publicado (0 se não der para saber). */
+  private long remoteApkTime() {
+    long time = apkLastModified("HEAD", null);
+    if (time <= 0) time = apkLastModified("GET", "bytes=0-0");
+    return time;
+  }
+
+  private long apkLastModified(String method, String range) {
+    HttpURLConnection conn = null;
+    try {
+      conn = (HttpURLConnection) new URL(APK_URL).openConnection();
+      conn.setRequestMethod(method);
+      conn.setInstanceFollowRedirects(true);
+      conn.setRequestProperty("User-Agent", "CaoPlayTV/1.0");
+      if (range != null) conn.setRequestProperty("Range", range);
+      conn.setConnectTimeout(8000);
+      conn.setReadTimeout(8000);
+      return conn.getLastModified();
+    } catch (Exception e) {
+      return 0;
+    } finally {
+      if (conn != null) conn.disconnect();
+    }
+  }
+
+  private void promptUpdate() {
+    if (isFinishing()) return;
+    new AlertDialog.Builder(this)
+        .setTitle("Nova versão do CaoPlay")
+        .setMessage("Há uma atualização disponível. Baixar e instalar agora?")
+        .setPositiveButton("Atualizar", (dialog, which) -> downloadAndInstall())
+        .setNegativeButton("Agora não", null)
+        .show();
+  }
+
+  /** Baixa o APK para o cache e entrega ao instalador do Android (o usuário confirma). */
+  private void downloadAndInstall() {
+    Toast.makeText(this, "Baixando atualização…", Toast.LENGTH_LONG).show();
+    new Thread(() -> {
+      try {
+        File dir = new File(getCacheDir(), "apk");
+        if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("sem cache");
+        File apk = new File(dir, "CaoPlay.apk");
+        HttpURLConnection conn = (HttpURLConnection) new URL(APK_URL).openConnection();
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("User-Agent", "CaoPlayTV/1.0");
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(60000);
+        try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
+          byte[] buffer = new byte[64 * 1024];
+          int read;
+          while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+        }
+        Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        runOnUiThread(() -> {
+          try {
+            startActivity(intent);
+          } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "O instalador do Android não foi encontrado.", Toast.LENGTH_LONG).show();
+          }
+        });
+      } catch (Exception e) {
+        runOnUiThread(() -> Toast.makeText(this, "Falha ao baixar a atualização.", Toast.LENGTH_LONG).show());
+      }
+    }).start();
   }
 
   // ------------------------------------------------------------------ teclas
