@@ -132,16 +132,24 @@ export class Player {
   }
 
   /**
-   * Em HTTPS: tenta a versão https, depois o proxy do Worker e por fim a fonte original.
-   * No APK (WebView com conteúdo misto liberado, UA com "wv") o http direto vem antes
-   * do proxy, que costuma ser mais lento.
+   * Em HTTPS: tenta a versão https, depois o proxy do Worker, um proxy público
+   * reserva e por fim a fonte original. No APK (WebView com conteúdo misto
+   * liberado, UA com "wv") o http direto vem antes dos proxies, que costumam
+   * ser mais lentos.
+   *
+   * O proxy reserva existe porque algumas origens (ex.: z.newlive.cfd, que
+   * redireciona para um /vauth/ vinculado ao IP) devolvem 403 para a saída da
+   * Cloudflare, onde o Worker roda. O corsproxy.link, testado em 26/12/2026,
+   * busca essas fontes do próprio servidor dele e responde 206 com Range.
    */
   sourcePlan(url) {
     if (location.protocol !== 'https:' || !/^http:\/\//i.test(url)) return [url];
     const https = url.replace(/^http:/i, 'https:');
-    const proxy = `${location.origin}/proxy?url=${encodeURIComponent(url)}`;
+    const encoded = encodeURIComponent(url);
+    const proxy = `${location.origin}/proxy?url=${encoded}`;
+    const altProxy = `https://corsproxy.link/?url=${encoded}`;
     const webview = /\bwv\b/i.test(navigator.userAgent);
-    return [...new Set([https, ...(webview ? [url, proxy] : [proxy, url])])];
+    return [...new Set([https, ...(webview ? [url, proxy, altProxy] : [proxy, altProxy, url])])];
   }
 
   loadSource(url) {
@@ -199,8 +207,12 @@ export class Player {
     }
 
     // O play() de uma tentativa antiga rejeita ao trocar de fonte; não pode
-    // apagar o status da tentativa atual.
-    video.play().catch(() => { if (this.attempt === attempt) this.setStatus(''); });
+    // apagar o status da tentativa atual. Nem apagar um erro já exibido:
+    // quando a última fonte falha, o "error" do vídeo mostra a mensagem e a
+    // rejeição do play() chegava depois, deixando a tela preta sem aviso.
+    video.play().catch(() => {
+      if (this.attempt === attempt && !this.dom.status.classList.contains('error')) this.setStatus('');
+    });
   }
 
   /** Texto de carregamento; quando há troca de fonte, mostra qual está tentando. */
