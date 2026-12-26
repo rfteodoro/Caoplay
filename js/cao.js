@@ -58,19 +58,29 @@ export function parseIndex(text) {
   return { bases, letters };
 }
 
-/** Resolve a lista de fontes "0:1001,https://…" usando as bases do índice. */
+/**
+ * Resolve a lista de fontes "0:1001,https://…" usando as bases do índice.
+ * Fontes diretas (http/https escritos na linha) vêm primeiro e as bases
+ * desativadas (desativado.invalid) são descartadas: o índice costuma trazer
+ * bases mortas antes das que estão no ar, e pular direto para as diretas
+ * evita perder segundos tentando links que não existem mais.
+ */
 export function resolveSources(sourcesText, bases) {
-  return String(sourcesText || '')
-    .split(',')
-    .map((source) => source.trim())
-    .filter(Boolean)
-    .map((source) => {
-      if (/^https?:\/\//i.test(source)) return source;
-      const match = source.match(/^(\d+):(.+)$/);
-      if (!match) return '';
-      return joinBase(bases[Number(match[1])] || '', match[2]);
-    })
-    .filter(Boolean);
+  const direct = [];
+  const indexed = [];
+  for (const raw of String(sourcesText || '').split(',')) {
+    const source = raw.trim();
+    if (!source || /desativado\.invalid/i.test(source)) continue;
+    if (/^https?:\/\//i.test(source)) {
+      direct.push(source);
+      continue;
+    }
+    const match = source.match(/^(\d+):(.+)$/);
+    if (!match) continue;
+    const url = joinBase(bases[Number(match[1])] || '', match[2]);
+    if (url && !/desativado\.invalid/i.test(url)) indexed.push(url);
+  }
+  return [...new Set([...direct, ...indexed])];
 }
 
 /** Uma linha de filmes-<L>.txt: título?dub=fontes?leg=fontes. */

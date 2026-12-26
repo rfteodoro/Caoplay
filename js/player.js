@@ -23,6 +23,9 @@ export class Player {
     this.savedAt = 0;
     this.netRetries = 0;
     this.mediaRetries = 0;
+    this.progressAt = 0;
+    this.watchdog = 0;
+    this.attempt = 0;
     this.onKey = (event) => this.handleKey(event);
     this.bind();
   }
@@ -72,13 +75,14 @@ export class Player {
     video.addEventListener('click', () => this.togglePlay());
     video.addEventListener('play', () => this.onPlayState(true));
     video.addEventListener('pause', () => this.onPlayState(false));
-    video.addEventListener('waiting', () => this.setStatus('Carregando…', 'loading'));
+    video.addEventListener('waiting', () => this.setStatus(this.loadingLabel(), 'loading'));
+    video.addEventListener('progress', () => { this.progressAt = Date.now(); });
     video.addEventListener('playing', () => this.setStatus(''));
     video.addEventListener('canplay', () => this.setStatus(''));
     video.addEventListener('error', () => {
       if (this.retryCandidate()) return;
       if (this.tryNextSource()) return;
-      this.setStatus('Não foi possível reproduzir este stream.', 'error');
+      this.setStatus('Nenhuma fonte disponível para este título.', 'error');
     });
     video.addEventListener('loadedmetadata', () => this.onMetadata());
     video.addEventListener('timeupdate', () => this.onTimeUpdate());
@@ -127,14 +131,17 @@ export class Player {
     this.showControls();
   }
 
-  /** Em HTTPS: tenta https, depois o proxy do Worker e por fim a fonte original. */
+  /**
+   * Em HTTPS: tenta a versão https, depois o proxy do Worker e por fim a fonte original.
+   * No APK (WebView com conteúdo misto liberado, UA com "wv") o http direto vem antes
+   * do proxy, que costuma ser mais lento.
+   */
   sourcePlan(url) {
     if (location.protocol !== 'https:' || !/^http:\/\//i.test(url)) return [url];
-    return [
-      url.replace(/^http:/i, 'https:'),
-      `${location.origin}/proxy?url=${encodeURIComponent(url)}`,
-      url,
-    ];
+    const https = url.replace(/^http:/i, 'https:');
+    const proxy = `${location.origin}/proxy?url=${encodeURIComponent(url)}`;
+    const webview = /\bwv\b/i.test(navigator.userAgent);
+    return [...new Set([https, ...(webview ? [url, proxy] : [proxy, url])])];
   }
 
   loadSource(url) {
@@ -150,7 +157,9 @@ export class Player {
     video.pause();
     video.removeAttribute('src');
     video.load();
-    this.setStatus('Carregando…', 'loading');
+    const attempt = ++this.attempt;
+    this.setStatus(this.loadingLabel(), 'loading');
+    this.armWatchdog();
     this.dom.toggle.innerHTML = ICONS.play;
     this.dom.center.innerHTML = ICONS.play;
     this.dom.quality.hidden = true;
@@ -189,7 +198,17 @@ export class Player {
       video.src = url;
     }
 
-    video.play().catch(() => this.setStatus(''));
+    // O play() de uma tentativa antiga rejeita ao trocar de fonte; não pode
+    // apagar o status da tentativa atual.
+    video.play().catch(() => { if (this.attempt === attempt) this.setStatus(''); });
+  }
+
+  /** Texto de carregamento; quando há troca de fonte, mostra qual está tentando. */
+  loadingLabel() {
+    const total = this.item?.sources?.length || 0;
+    return this.sourceIndex > 0 && total > 1
+      ? `Tentando fonte ${this.sourceIndex + 1} de ${total}…`
+      : 'Carregando…';
   }
 
   isLive() {
@@ -206,6 +225,34 @@ export class Player {
     this.dom.quality.hidden = false;
   }
 
+  /**
+   * Vigia a fonte atual: se em 15s nenhum byte chegar (readyState < 2 e sem
+   * evento de progresso), considera travada e passa para a próxima candidata/fonte.
+   */
+  armWatchdog() {
+    clearInterval(this.watchdog);
+    this.progressAt = Date.now();
+    this.watchdog = setInterval(() => this.watchdogTick(), 5000);
+  }
+
+  stopWatchdog() {
+    clearInterval(this.watchdog);
+    this.watchdog = 0;
+  }
+
+  watchdogTick() {
+    if (this.dom.root.hidden || !this.item) {
+      this.stopWatchdog();
+      return;
+    }
+    const video = this.dom.video;
+    if (video.readyState >= 2) return;
+    if (Date.now() - this.progressAt < 15000) return;
+    if (this.retryCandidate()) return;
+    if (this.tryNextSource()) return;
+    this.setStatus('Nenhuma fonte disponível para este título.', 'error');
+  }
+
   /** Avança para o próximo endereço candidato da mesma fonte. */
   retryCandidate() {
     if (this.candidateIndex + 1 >= this.candidates.length) return false;
@@ -215,7 +262,8 @@ export class Player {
   }
 
   /** Tenta a próxima fonte do mesmo item (listas trazem fontes de reserva). */
-  tryNextSource() {    const sources = this.item?.sources || [];
+  tryNextSource() {
+    const sources = this.item?.sources || [];
     if (this.sourceIndex + 1 >= sources.length) return false;
     this.sourceIndex += 1;
     this.netRetries = 0;
@@ -373,6 +421,7 @@ export class Player {
 
   setStatus(text, kind = '') {
     const element = this.dom.status;
+    if (kind === 'error') this.stopWatchdog();
     if (!text) {
       element.hidden = true;
       element.textContent = '';
@@ -393,6 +442,8 @@ export class Player {
 
   close() {
     const video = this.dom.video;
+    this.stopWatchdog();
+    this.attempt += 1;
     this.saveProgress();
     video.pause();
     if (this.hls) { this.hls.destroy(); this.hls = null; }
