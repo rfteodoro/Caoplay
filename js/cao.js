@@ -4,11 +4,60 @@
 
 import { normalize } from './m3u.js';
 
-/** Garante a barra final do endereço-base, como o formato exige. */
+/**
+ * Normaliza o endereço-base igual ao app oficial: completa https:// quando
+ * falta o protocolo, tira o nome do arquivo se o usuário colou o link direto
+ * (…/indice.txt, …/catalogo.txt) e garante a barra final.
+ */
 export function normalizeBase(url) {
-  const value = String(url || '').trim();
-  if (!value) return '';
-  return value.endsWith('/') ? value : `${value}/`;
+  const raw = String(url || '').replace(/\s+/g, '');
+  if (!raw) return '';
+  const withScheme = /^\/\//.test(raw)
+    ? `https:${raw}`
+    : /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
+  let parsed;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    return raw.endsWith('/') ? raw : `${raw}/`;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+  let path = parsed.pathname || '/';
+  const last = path.split('/').filter(Boolean).pop() || '';
+  if (last.includes('.')) path = path.slice(0, path.lastIndexOf('/') + 1);
+  if (!path.endsWith('/')) path += '/';
+  return `${parsed.protocol}//${parsed.host}${path}`;
+}
+
+/** Servidores desligados: os fixos do app oficial + fontes-desativadas.json (26/12/2026). */
+const DEAD_HOSTS = new Set([
+  '123flmsfree.com', '146.0.32.89', '168.197.104.22', '16-5-0-235.sslip.io', '332nr7hbfu.xyz',
+  '52d080a3e172c33fd6886a37e7288491.s23-cloudfront-net.lat', '5c65286fc6ace.streamlock.net',
+  '86eb89e9b94c94323705944a729cf618.s25-cloudfront-net.lat', 'aws.s13-s1001604.lat',
+  'cdn-s01.pixel-sus-4k-image.com', 'cdn-sv01.maximaimg.online', 'cdn.hermesnewone.com',
+  'cdn99xn-n-n-n-n-n-n-n-n-n-n-booster.carloseduardocostadelima45.workers.dev',
+  'cdn99xn-n-n-n-n-n-n-n-n-n-n-booster.migueldokpa.workers.dev', 'clickhost.xyz', 'cloutteam.com',
+  'cnn.radiogaucha.fun', 'cold-cliff-c5f9.p2klskwfngp4.workers.dev',
+  'dbcd70beab56963578d70df985879ec7.s25-cloudfront-net.lat',
+  'de0d6aa7bdb37f9e0728cdc87ce80833.s25-cloudfront-net.lat', 'desativado.invalid',
+  'froststream.cloutteam.com', 'governosptx.org', 'megaembed.com',
+  'ogc-nsprt-tcl-roku-syndication.otteravision.com', 'origin-07.nxplay.com.br', 'playercdnx.workers.dev',
+  'praia13.com', 'pub-bda823ef358c448ea310cdf9539f9628.r2.dev',
+  'pub-fac5f8b51cf64a4d9f11005cbc9792d1.r2.dev', 'snowy-field-4b38.p2klskwfngp4.workers.dev',
+  'solitary-field-9699.playercdnx.workers.dev', 'solitary-shadow-c1e4.p2klskwfngp4.workers.dev',
+  'sparkling-rain-bf1d.p2klskwfngp4.workers.dev', 'sparkling-snow-d4c3.p2klskwfngp4.workers.dev',
+  'sparkling-star-e4a9.p2klskwfngp4.workers.dev', 'speed2.megafilmeshd9.com', 'stmv1.video.brstream.com.br',
+  'strm15.uqload.vc', 'tvonhdbr.com', 'twilight-leaf-d31b.p2klskwfngp4.workers.dev',
+  'v-us-01.wisestream.io', 'vaiagora.vip', 'vaiquecol.com', 'vivlar.me', 'vods06.trendtopbr.org',
+  'xn--l---------------------------_________________________-2w85c.null-null.shop',
+]);
+
+export function isDeadSource(url) {
+  try {
+    return DEAD_HOSTS.has(new URL(url).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 /** Junta a base ao resto da fonte: sem ponto no resto, ganha .mp4. */
@@ -60,25 +109,25 @@ export function parseIndex(text) {
 
 /**
  * Resolve a lista de fontes "0:1001,https://…" usando as bases do índice.
- * Fontes diretas (http/https escritos na linha) vêm primeiro e as bases
- * desativadas (desativado.invalid) são descartadas: o índice costuma trazer
- * bases mortas antes das que estão no ar, e pular direto para as diretas
- * evita perder segundos tentando links que não existem mais.
+ * Fontes diretas (http/https escritos na linha) vêm primeiro e servidores
+ * desligados (lista oficial de desativados) são descartados: o índice costuma
+ * trazer bases mortas antes das que estão no ar, e pular direto para as
+ * diretas evita perder segundos tentando links que não existem mais.
  */
 export function resolveSources(sourcesText, bases) {
   const direct = [];
   const indexed = [];
   for (const raw of String(sourcesText || '').split(',')) {
     const source = raw.trim();
-    if (!source || /desativado\.invalid/i.test(source)) continue;
+    if (!source) continue;
     if (/^https?:\/\//i.test(source)) {
-      direct.push(source);
+      if (!isDeadSource(source)) direct.push(source);
       continue;
     }
     const match = source.match(/^(\d+):(.+)$/);
     if (!match) continue;
     const url = joinBase(bases[Number(match[1])] || '', match[2]);
-    if (url && !/desativado\.invalid/i.test(url)) indexed.push(url);
+    if (url && !isDeadSource(url)) indexed.push(url);
   }
   return [...new Set([...direct, ...indexed])];
 }
